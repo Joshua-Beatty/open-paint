@@ -2893,3 +2893,9 @@ Short entries appended after each change (newest at the bottom). Record what was
 - Feather Object (owner request): Radius and Softness are whole pixels (0-50, default 5 and 5). The edge moves in by Radius and the last min(Softness, Radius) pixels fade in with an eased ramp; Softness 0 is a hard, antialiased cut. It now uses the distance to the nearest fully transparent pixel (the same two-pass transform as Outline Object) instead of a blurred mask. "Also fade at the canvas edges" (off by default) counts the document's edges as object edges; with a selection it is still the document's edges, not the region's.
 - Outline Object: Width (1-50) and Softness (0-50) are whole pixels; Softness is how many outer pixels of the line fade (at most the width). The kernels still take a fraction.
 - Open: Alpha to Gray and Gray to Alpha are to be compared with reference outputs made by hand from test images (inputs generated locally, not tracked); no result yet.
+
+## Alpha to Gray and Gray to Alpha options
+- Both now open a small dialog (owner request, to match reference renders of test images made outside the app; the renders were compared byte for byte over 14 images and are not tracked).
+- Alpha to Gray: unchanged by default (R = G = B = alpha, alpha 255); "Invert" writes 255 - alpha.
+- Gray to Alpha changed: the pixel's own color and alpha are dropped. Result "Black" (default) is black with alpha = 255 - luma; "White" is white with alpha = luma. Luma is the app's 8-bit (19595 R + 38470 G + 7471 B) >> 16. So Gray to Alpha no longer undoes Alpha to Gray by default; the White result gives the alpha back on white.
+- Ops 13-16 of the shared adjustment shader; the two effects moved to `alpha-gray.ts`. They don't preview as a live filter.
