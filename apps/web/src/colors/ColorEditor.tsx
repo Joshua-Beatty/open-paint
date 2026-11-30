@@ -1,5 +1,5 @@
 import { useTranslation } from "@openpaint/i18n/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Input,
   Label,
@@ -12,9 +12,11 @@ import {
 import { ColorWheel } from "./ColorWheel";
 import {
   type Hsv,
+  hsvMakes,
   hsvToRgb,
   parseRgbHex,
   type Rgba,
+  resolveHsv,
   rgbHex,
   rgbToHsv,
   type SliderChannel,
@@ -34,13 +36,15 @@ interface SliderRowProps {
   readonly name: string;
   readonly channel: SliderChannel;
   readonly color: Rgba;
+  /** The color's kept HSV reading, for the H, S and V tracks. */
+  readonly hsv: Hsv;
   readonly value: number;
   readonly max: number;
   readonly onChange: (value: number) => void;
 }
 
 /** A slider with a spin box. Both edit the same value (UI-FTW-06). */
-function SliderRow({ label, name, channel, color, value, max, onChange }: SliderRowProps) {
+function SliderRow({ label, name, channel, color, hsv, value, max, onChange }: SliderRowProps) {
   return (
     <div className="color-slider-row">
       <Slider
@@ -55,7 +59,7 @@ function SliderRow({ label, name, channel, color, value, max, onChange }: Slider
         <Label>{label}</Label>
         <SliderTrack
           className="color-slider-track"
-          style={{ background: sliderBackground(channel, color) }}
+          style={{ background: sliderBackground(channel, color, hsv) }}
         >
           <SliderThumb />
         </SliderTrack>
@@ -115,13 +119,32 @@ function HexField({ color, onChange }: HexFieldProps) {
  */
 export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
   const t = useTranslation();
-  const hsv: Hsv = rgbToHsv(color);
-  const setHsv = (patch: Partial<Hsv>) => onChange(hsvToRgb({ ...hsv, ...patch }, color.a));
+  // The HSV value last set here. It is kept beside the color because the color can't hold it:
+  // black has no hue or saturation, a gray no hue, and a dark color only a few of each, so
+  // reading HSV back from the color made the wheel's nub and the H and S sliders jump.
+  const [picked, setPicked] = useState<Hsv>();
+  const shown = useRef<Hsv>(undefined);
+  const hsv: Hsv =
+    picked !== undefined && hsvMakes(picked, color)
+      ? picked
+      : resolveHsv(color, shown.current ?? rgbToHsv(color));
+  shown.current = hsv;
+  const pickHsv = (next: Hsv) => {
+    setPicked(next);
+    onChange(hsvToRgb(next, color.a));
+  };
+  const setHsv = (patch: Partial<Hsv>) => pickHsv({ ...hsv, ...patch });
   const setRgb = (patch: Partial<Rgba>) => onChange({ ...color, ...patch });
   return (
     <div className="color-editor">
       <div className="color-editor-picker">
-        <ColorWheel color={color} other={other} onChange={onChange} label={t("colors.wheel")} />
+        <ColorWheel
+          color={color}
+          hsv={hsv}
+          other={other}
+          onPick={pickHsv}
+          label={t("colors.wheel")}
+        />
         <HexField color={color} onChange={onChange} />
       </div>
       <div className="color-editor-bars">
@@ -132,6 +155,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.red")}
             channel="r"
             color={color}
+            hsv={hsv}
             value={color.r}
             max={255}
             onChange={(r) => setRgb({ r })}
@@ -141,6 +165,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.green")}
             channel="g"
             color={color}
+            hsv={hsv}
             value={color.g}
             max={255}
             onChange={(g) => setRgb({ g })}
@@ -150,6 +175,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.blue")}
             channel="b"
             color={color}
+            hsv={hsv}
             value={color.b}
             max={255}
             onChange={(b) => setRgb({ b })}
@@ -162,6 +188,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.hue")}
             channel="h"
             color={color}
+            hsv={hsv}
             value={Math.round(hsv.h)}
             max={360}
             onChange={(h) => setHsv({ h })}
@@ -171,6 +198,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.saturation")}
             channel="s"
             color={color}
+            hsv={hsv}
             value={Math.round(hsv.s)}
             max={100}
             onChange={(s) => setHsv({ s })}
@@ -180,6 +208,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.value")}
             channel="v"
             color={color}
+            hsv={hsv}
             value={Math.round(hsv.v)}
             max={100}
             onChange={(v) => setHsv({ v })}
@@ -192,6 +221,7 @@ export function ColorEditor({ color, other, onChange }: ColorEditorProps) {
             name={t("colors.name.alpha")}
             channel="a"
             color={color}
+            hsv={hsv}
             value={color.a}
             max={255}
             onChange={(a) => setRgb({ a })}

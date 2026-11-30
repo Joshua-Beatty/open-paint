@@ -13,7 +13,7 @@ import {
   type Vector2,
   type Vector3,
 } from "@openpaint/properties";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import {
   Button,
   Checkbox,
@@ -34,7 +34,16 @@ import { AngleDial } from "./AngleDial";
 import { ChoiceGridBody } from "./ChoiceGrid";
 import { ColorWheel } from "./ColorWheel";
 import { ControlFrame } from "./ControlFrame";
-import { hsvToRgb, packRgb, rgbToHsv, toByte, unpackRgb } from "./color-math";
+import {
+  type Hsv,
+  hsvMakes,
+  hsvToRgb,
+  packRgb,
+  resolveHsv,
+  rgbToHsv,
+  toByte,
+  unpackRgb,
+} from "./color-math";
 import {
   type Axis,
   axesOf,
@@ -869,13 +878,22 @@ function ColorBody({ definition, value, readOnly, onChange }: BodyProps) {
   const color: ColorValue = packed
     ? { ...unpackRgb(value as number), a: 1 }
     : (value as ColorValue);
-  const hsv = rgbToHsv(color);
+  // The HSV value last set here, kept beside the color because the color can't hold it: black
+  // has no hue or saturation, a gray no hue, and a dark 8-bit color only a few of each, so
+  // reading HSV back from the color made the wheel's nub and the sliders jump.
+  const [picked, setPicked] = useState<Hsv>();
+  const shown = useRef<Hsv>(undefined);
+  const hsv: Hsv =
+    picked !== undefined && hsvMakes(picked, color)
+      ? picked
+      : resolveHsv(color, shown.current ?? rgbToHsv(color));
+  shown.current = hsv;
   const swatch = `rgba(${toByte(color.r)}, ${toByte(color.g)}, ${toByte(color.b)}, ${color.a})`;
   const commit = (next: ColorValue) => onChange(packed ? packRgb(next) : next);
-  const withHsv = (h: number, s: number, v: number): ColorValue => ({
-    ...hsvToRgb({ h, s, v }),
-    a: color.a,
-  });
+  const withHsv = (h: number, s: number, v: number): ColorValue => {
+    setPicked({ h, s, v });
+    return { ...hsvToRgb({ h, s, v }), a: color.a };
+  };
   const percent: Range = { min: 0, max: 100 };
   const channel: Range = { min: 0, max: 255 };
   return (

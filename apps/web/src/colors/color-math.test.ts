@@ -5,6 +5,7 @@ import {
   hsvToRgb,
   parseArgbHex,
   parseRgbHex,
+  resolveHsv,
   rgbHex,
   rgbToHsv,
   sliderBackground,
@@ -144,5 +145,37 @@ describe("slider and swatch backgrounds", () => {
   it("draws the saturation and value tracks from the other components", () => {
     expect(sliderBackground("s", { r: 255, g: 0, b: 0, a: 255 })).toContain("rgb(255,255,255)");
     expect(sliderBackground("v", { r: 255, g: 0, b: 0, a: 255 })).toContain("rgb(0,0,0)");
+  });
+});
+
+describe("resolveHsv", () => {
+  const black = { r: 0, g: 0, b: 0, a: 255 };
+
+  it("returns the kept value itself while it still makes the color", () => {
+    const kept = { h: 200, s: 40, v: 0 };
+    expect(resolveHsv(black, kept)).toBe(kept);
+    const dark = { h: 123.4, s: 56.7, v: 3 };
+    expect(resolveHsv(hsvToRgb(dark), dark)).toBe(dark);
+  });
+
+  it("keeps the hue and saturation of black and the hue of a gray", () => {
+    const kept = { h: 200, s: 40, v: 80 };
+    expect(resolveHsv(black, kept)).toEqual({ h: 200, s: 40, v: 0 });
+    const gray = resolveHsv({ r: 128, g: 128, b: 128, a: 255 }, kept);
+    expect(gray.h).toBe(200);
+    expect(gray.s).toBe(0);
+    expect(gray.v).toBeCloseTo(50.2, 1);
+  });
+
+  it("reads any other color afresh", () => {
+    const red = { r: 255, g: 0, b: 0, a: 255 };
+    expect(resolveHsv(red, { h: 200, s: 40, v: 80 })).toEqual({ h: 0, s: 100, v: 100 });
+  });
+
+  it("always makes the color it was resolved for", () => {
+    const kept = { h: 311, s: 77, v: 12 };
+    for (const color of [black, { r: 9, g: 9, b: 9, a: 255 }, { r: 3, g: 7, b: 5, a: 255 }]) {
+      expect(hsvToRgb(resolveHsv(color, kept))).toEqual(color);
+    }
   });
 });

@@ -16,7 +16,7 @@ describe("ColorWheel other-color nub (UI-FTW-06)", () => {
   });
 
   it("shows no second nub without an other color", () => {
-    const { container } = render(<ColorWheel color={RED} onChange={vi.fn()} label="Wheel" />);
+    const { container } = render(<ColorWheel color={RED} onPick={vi.fn()} label="Wheel" />);
 
     expect(container.querySelectorAll(".color-wheel-nub")).toHaveLength(1);
     expect(container.querySelector(".is-other")).toBeNull();
@@ -24,7 +24,7 @@ describe("ColorWheel other-color nub (UI-FTW-06)", () => {
 
   it("draws the other color's nub, shown only while the wheel is dragged", () => {
     const { container } = render(
-      <ColorWheel color={RED} other={BLUE} onChange={vi.fn()} label="Wheel" />,
+      <ColorWheel color={RED} other={BLUE} onPick={vi.fn()} label="Wheel" />,
     );
     const wheel = screen.getByRole("img", { name: "Wheel" });
     const other = container.querySelector(".is-other");

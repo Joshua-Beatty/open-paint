@@ -611,3 +611,42 @@ describe("PropertyDialog: blank captions (WEB-A11Y-01)", () => {
     expect(screen.getByRole("button", { name: /Exposure/ })).toBeDefined();
   });
 });
+
+describe("PropertyDialog: color wheel on a black color", () => {
+  const black: PropertySchema = definePropertySchema({
+    properties: [
+      {
+        kind: "color",
+        key: "color",
+        label: "colors.secondary",
+        defaultValue: { r: 0, g: 0, b: 0, a: 1 },
+        alphaMode: "supportsAlpha",
+        control: { controlType: "colorWheel" },
+      },
+    ],
+    rules: [],
+  });
+
+  it("moves the nub with the pointer and keeps the picked saturation", () => {
+    if (!HTMLElement.prototype.setPointerCapture) {
+      HTMLElement.prototype.setPointerCapture = vi.fn();
+    }
+    const { onOk } = renderDialog({ schema: black });
+    const wheel = document.querySelector<HTMLElement>(".prop-wheel");
+    const nub = document.querySelector<HTMLElement>(".prop-wheel-nub");
+    if (wheel === null || nub === null) throw new Error("no wheel");
+    wheel.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+
+    fireEvent.pointerDown(wheel, { pointerId: 1, clientX: 50, clientY: 90 });
+    fireEvent.pointerUp(wheel, { pointerId: 1 });
+
+    expect(Number.parseFloat(nub.style.left)).toBeCloseTo(50, 6);
+    expect(Number.parseFloat(nub.style.top)).toBeCloseTo(90, 6);
+    expect(screen.getByRole("slider", { name: "Saturation" }).getAttribute("aria-valuenow")).toBe(
+      "80",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(lastOk(onOk).color).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+  });
+});

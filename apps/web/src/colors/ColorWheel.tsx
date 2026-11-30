@@ -1,6 +1,6 @@
 import { type PointerEvent, useRef, useState } from "react";
 import {
-  hsvToRgb,
+  type Hsv,
   type Rgba,
   rgbToHsv,
   WHEEL_HUE_BACKGROUND,
@@ -12,9 +12,15 @@ import {
 export interface ColorWheelProps {
   /** The color the wheel edits. */
   readonly color: Rgba;
+  /**
+   * The color's HSV reading, which places the nub. The owner keeps it, because the color alone
+   * doesn't say where the nub is when it is black, gray or dark. Defaults to reading `color`.
+   */
+  readonly hsv?: Hsv;
   /** The other color (secondary while primary is edited). Its nub shows while the wheel is dragged. */
   readonly other?: Rgba;
-  readonly onChange: (color: Rgba) => void;
+  /** Called with the HSV value under the pointer. */
+  readonly onPick: (hsv: Hsv) => void;
   readonly label: string;
 }
 
@@ -24,11 +30,11 @@ export interface ColorWheelProps {
  * other color's nub fades in while the wheel is dragged and fades out on release. The keyboard
  * edits the same values through the H, S and V sliders.
  */
-export function ColorWheel({ color, other, onChange, label }: ColorWheelProps) {
+export function ColorWheel({ color, hsv: given, other, onPick, label }: ColorWheelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const [dragged, setDragged] = useState(false);
-  const hsv = rgbToHsv(color);
+  const hsv = given ?? rgbToHsv(color);
   const nub = wheelPosition(hsv);
   const otherNub = other === undefined ? undefined : wheelPosition(rgbToHsv(other));
 
@@ -38,12 +44,13 @@ export function ColorWheel({ color, other, onChange, label }: ColorWheelProps) {
     const radius = rect.width / 2;
     const x = (event.clientX - (rect.left + radius)) / radius;
     const y = (event.clientY - (rect.top + radius)) / radius;
-    const next = wheelPick(hsv, x, y, {
-      shift: event.shiftKey,
-      ctrl: event.ctrlKey,
-      alt: event.altKey,
-    });
-    onChange(hsvToRgb(next, color.a));
+    onPick(
+      wheelPick(hsv, x, y, {
+        shift: event.shiftKey,
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+      }),
+    );
   };
 
   const release = () => {

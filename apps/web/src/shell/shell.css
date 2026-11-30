@@ -1722,7 +1722,8 @@ body {
   position: absolute;
   width: 12px;
   height: 12px;
-  margin: -6px 0 0 -6px;
+  /* Half of the 16px box (12px plus the border), so its center is the picked point. */
+  margin: -8px 0 0 -8px;
   border: 2px solid #ffffff;
   border-radius: 50%;
   box-shadow: 0 0 0 1px #000000;

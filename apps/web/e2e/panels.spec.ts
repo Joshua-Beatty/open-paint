@@ -74,6 +74,49 @@ test.describe("Colors panel", () => {
   }
 });
 
+test.describe("Color wheel on dark colors", () => {
+  /** How far the wheel's nub is from a page point, in CSS px. */
+  async function nubDistance(page: Page, x: number, y: number) {
+    const nub = await page.locator(".color-wheel-nub:not(.is-other)").boundingBox();
+    if (nub === null) throw new Error("no nub");
+    return Math.hypot(nub.x + nub.width / 2 - x, nub.y + nub.height / 2 - y);
+  }
+
+  test("the nub follows the pointer at value 0 and at value 3", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "More >>" }).click();
+    const value = page.locator('.color-spin input[aria-label="Value"]');
+    const hex = page.locator(".color-hex input");
+    const wheel = await page.getByRole("img", { name: "Color wheel" }).boundingBox();
+    if (wheel === null) throw new Error("no wheel");
+    const centerX = wheel.x + wheel.width / 2;
+    const centerY = wheel.y + wheel.height / 2;
+    const reach = wheel.width / 2 - 6;
+
+    for (const percent of ["0", "3"]) {
+      await value.fill(percent);
+      await value.press("Enter");
+      await page.mouse.move(centerX, centerY);
+      await page.mouse.down();
+      // Out from the center along a slant, one CSS px at a time.
+      for (let step = 1; step <= reach; step++) {
+        const x = centerX + step * 0.8;
+        const y = centerY + step * 0.6;
+        await page.mouse.move(x, y);
+        expect(await nubDistance(page, x, y)).toBeLessThan(0.75);
+      }
+      await page.mouse.up();
+      // The nub stays where it was released.
+      expect(await nubDistance(page, centerX + reach * 0.8, centerY + reach * 0.6)).toBeLessThan(
+        0.75,
+      );
+      await expect(value).toHaveValue(percent);
+      if (percent === "0") await expect(hex).toHaveValue("000000");
+    }
+  });
+});
+
 /** The outer heights of the right sidebar's panels, top to bottom. */
 async function panelHeights(page: Page) {
   return page

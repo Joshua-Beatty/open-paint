@@ -82,6 +82,27 @@ export function hsvToRgb(hsv: Hsv, alpha = 255): Rgba {
   };
 }
 
+/** Whether `hsv` converts to the red, green and blue of `color`. */
+export function hsvMakes(hsv: Hsv, color: Rgba): boolean {
+  const made = hsvToRgb(hsv);
+  return made.r === color.r && made.g === color.g && made.b === color.b;
+}
+
+/**
+ * The HSV reading of `color` that continues from `kept`, the reading shown before. Many HSV values
+ * make the same 8-bit color: black has no hue or saturation, a gray has no hue, and a dark color
+ * has only a few distinct ones. While `kept` still makes `color` it is returned as it is, so the
+ * wheel's nub and the H and S sliders stay where they were put. Otherwise the color is read
+ * afresh, keeping the hue of a gray and the hue and saturation of black.
+ */
+export function resolveHsv(color: Rgba, kept: Hsv): Hsv {
+  if (hsvMakes(kept, color)) return kept;
+  const read = rgbToHsv(color);
+  if (read.v === 0) return { h: kept.h, s: kept.s, v: 0 };
+  if (read.s === 0) return { h: kept.h, s: 0, v: read.v };
+  return read;
+}
+
 function hexByte(value: number): string {
   return clampChannel(value).toString(16).padStart(2, "0").toUpperCase();
 }
@@ -180,9 +201,13 @@ export type SliderChannel = "r" | "g" | "b" | "h" | "s" | "v" | "a";
 /**
  * The CSS background of a slider track. Each channel fades from its minimum to its maximum with
  * the other components of the color held (UI-FTW-06). The alpha track sits on a checkerboard.
+ * `hsv` is the color's HSV reading when the caller keeps one (`resolveHsv`).
  */
-export function sliderBackground(channel: SliderChannel, color: Rgba): string {
-  const hsv = rgbToHsv(color);
+export function sliderBackground(
+  channel: SliderChannel,
+  color: Rgba,
+  hsv: Hsv = rgbToHsv(color),
+): string {
   const rgb = (value: Rgba) => `rgb(${value.r},${value.g},${value.b})`;
   switch (channel) {
     case "r":

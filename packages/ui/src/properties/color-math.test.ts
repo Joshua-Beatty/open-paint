@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   hsvToRgb,
   packRgb,
+  resolveHsv,
   rgbToHsv,
   toByte,
   unpackRgb,
@@ -75,5 +76,30 @@ describe("the color wheel", () => {
     const pick = wheelPick(position.x, position.y);
     expect(pick.h).toBeCloseTo(200, 10);
     expect(pick.s).toBeCloseTo(0.4, 10);
+  });
+});
+
+describe("resolveHsv", () => {
+  const black = { r: 0, g: 0, b: 0 };
+
+  it("returns the kept value itself while it still makes the 8-bit color", () => {
+    const kept = { h: 200, s: 0.4, v: 0 };
+    expect(resolveHsv(black, kept)).toBe(kept);
+    const dark = { h: 123.4, s: 0.567, v: 0.03 };
+    expect(resolveHsv(unpackRgb(packRgb(hsvToRgb(dark))), dark)).toBe(dark);
+  });
+
+  it("keeps the hue and saturation of black and the hue of a gray", () => {
+    const kept = { h: 200, s: 0.4, v: 0.8 };
+    expect(resolveHsv(black, kept)).toEqual({ h: 200, s: 0.4, v: 0 });
+    expect(resolveHsv({ r: 0.5, g: 0.5, b: 0.5 }, kept)).toEqual({ h: 200, s: 0, v: 0.5 });
+  });
+
+  it("reads any other color afresh", () => {
+    expect(resolveHsv({ r: 1, g: 0, b: 0 }, { h: 200, s: 0.4, v: 0.8 })).toEqual({
+      h: 0,
+      s: 1,
+      v: 1,
+    });
   });
 });

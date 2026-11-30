@@ -372,6 +372,8 @@ export function ColorsPanel({
       </div>
       {expanded && (
         <ColorEditor
+          // Each of the two colors keeps its own wheel position.
+          key={target}
           color={current}
           other={target === "primary" ? secondary : primary}
           onChange={setCurrent}

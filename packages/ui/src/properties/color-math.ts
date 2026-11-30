@@ -41,6 +41,26 @@ export function hsvToRgb({ h, s, v }: Hsv): RgbColor {
   return { r: rgb[0] + offset, g: rgb[1] + offset, b: rgb[2] + offset };
 }
 
+/** Whether `hsv` converts to the same 8-bit red, green and blue as `color`. */
+export function hsvMakes(hsv: Hsv, color: RgbColor): boolean {
+  return packRgb(hsvToRgb(hsv)) === packRgb(color);
+}
+
+/**
+ * The HSV reading of `color` that continues from `kept`, the reading shown before. Black has no
+ * hue or saturation, a gray no hue, and a dark 8-bit color only a few of each. While `kept` still
+ * makes `color` it is returned as it is, so the wheel's nub and the sliders stay where they were
+ * put. Otherwise the color is read afresh, keeping the hue of a gray and the hue and saturation
+ * of black.
+ */
+export function resolveHsv(color: RgbColor, kept: Hsv): Hsv {
+  if (hsvMakes(kept, color)) return kept;
+  const read = rgbToHsv(color);
+  if (read.v === 0) return { h: kept.h, s: kept.s, v: 0 };
+  if (read.s === 0) return { h: kept.h, s: 0, v: read.v };
+  return read;
+}
+
 /** Packs a color into a 24-bit RGB integer (0xRRGGBB), the form used by Int32 color properties. */
 export function packRgb({ r, g, b }: RgbColor): number {
   return (toByte(r) << 16) | (toByte(g) << 8) | toByte(b);
