@@ -1991,6 +1991,8 @@ export interface AdjustmentCase {
     | "invertAlpha"
     | "blackAndWhite"
     | "sepia"
+    | "alphaToGray"
+    | "grayToAlpha"
     | "autoLevel"
     | "brightnessContrast"
     | "hueSaturation"
@@ -2050,6 +2052,8 @@ export const ADJUSTMENT_CASES: readonly AdjustmentCase[] = (
     { id: "adjust-invertColors", adjustment: "invertColors" },
     { id: "adjust-invertAlpha", adjustment: "invertAlpha" },
     { id: "adjust-blackAndWhite", adjustment: "blackAndWhite" },
+    { id: "adjust-alphaToGray", adjustment: "alphaToGray" },
+    { id: "adjust-grayToAlpha", adjustment: "grayToAlpha" },
     { id: "adjust-sepia-0", adjustment: "sepia", intensity: 0 },
     { id: "adjust-sepia-37", adjustment: "sepia", intensity: 37 },
     { id: "adjust-sepia-50", adjustment: "sepia", intensity: 50 },

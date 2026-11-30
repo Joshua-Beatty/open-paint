@@ -78,6 +78,8 @@ const CASES: readonly AdjustmentCase[] = [
   point("invertColors", 50),
   point("invertAlpha", 50),
   point("blackAndWhite", 50),
+  point("alphaToGray", 50),
+  point("grayToAlpha", 50),
   point("sepia", 0),
   point("sepia", 37),
   point("sepia", 100),

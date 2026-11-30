@@ -14,6 +14,7 @@
  * 12 Highlights / Shadows, which reads the blurred luma that the two blur entry points write
  * (`luma_blur_horizontal`, then `luma_blur_vertical`). The blur weights come from the Rust
  * `gaussian_kernel` export, and `width` and `tone.w` (the blur radius in taps) describe the layer.
+ * 13 Alpha to Gray and 14 Gray to Alpha are integer math, as in the Rust reference.
  *
  * `ADJUST_PIXEL_WGSL` holds the per-pixel part: the `AdjustParams` struct and `adjust_rgba`, which
  * reads its parameters from a module-scope `p: AdjustParams` that the including shader declares.
@@ -221,6 +222,14 @@ fn adjust_rgba(pixel: vec4<u32>, blurred_luma: f32) -> vec4<u32> {
     b = 255u - b;
   } else if (p.op == 1u) {
     a = 255u - a;
+  } else if (p.op == 13u) {
+    r = a;
+    g = a;
+    b = a;
+    a = 255u;
+  } else if (p.op == 14u) {
+    let y = (19595u * r + 38470u * g + 7471u * b) >> 16u;
+    a = (y * a + 127u) / 255u;
   } else if (p.op == 4u) {
     r = levels_u8(r, p.levels_low.x, p.levels_high.x, p.levels_gamma.x, p.levels_out_low.x, p.levels_out_high.x);
     g = levels_u8(g, p.levels_low.y, p.levels_high.y, p.levels_gamma.y, p.levels_out_low.y, p.levels_out_high.y);

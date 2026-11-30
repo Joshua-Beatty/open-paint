@@ -55,6 +55,22 @@ pub fn invert_alpha(src: &[u8]) -> Result<Vec<u8>, String> {
     map_pixels(src, |px| px[3] = 255 - px[3])
 }
 
+/// Alpha to Gray: the alpha becomes an opaque gray, `R = G = B = a` and `a' = 255`, so opaque
+/// pixels turn white and transparent ones black. The colors are dropped.
+pub fn alpha_to_gray(src: &[u8]) -> Result<Vec<u8>, String> {
+    map_pixels(src, |px| *px = [px[3], px[3], px[3], 255])
+}
+
+/// Gray to Alpha: the luma `y` scales the alpha, `a' = (y · a + 127) / 255` in integers, so white
+/// keeps its alpha and black turns transparent. The color channels are unchanged. On an opaque
+/// gray image it undoes `alpha_to_gray`'s alpha.
+pub fn gray_to_alpha(src: &[u8]) -> Result<Vec<u8>, String> {
+    map_pixels(src, |px| {
+        let y = u32::from(luma8(px[0], px[1], px[2]));
+        px[3] = ((y * u32::from(px[3]) + 127) / 255) as u8;
+    })
+}
+
 /// Black and White (ADJ-BW-01): R, G and B become the luma. Alpha is unchanged.
 pub fn black_and_white(src: &[u8]) -> Result<Vec<u8>, String> {
     map_pixels(src, |px| {
@@ -907,6 +923,36 @@ mod tests {
             invert_alpha(&src),
             Ok(vec![10, 20, 30, 0, 200, 100, 0, 255])
         );
+    }
+
+    #[test]
+    fn alpha_to_gray_writes_the_alpha_as_an_opaque_gray() {
+        let src = [10, 20, 30, 255, 200, 100, 0, 0, 5, 6, 7, 77];
+        assert_eq!(
+            alpha_to_gray(&src),
+            Ok(vec![255, 255, 255, 255, 0, 0, 0, 255, 77, 77, 77, 255])
+        );
+    }
+
+    #[test]
+    fn gray_to_alpha_scales_the_alpha_by_the_luma_and_keeps_color() {
+        // White keeps its alpha, black turns transparent, and mid gray halves it (rounded).
+        let src = [255, 255, 255, 200, 0, 0, 0, 255, 128, 128, 128, 255, 255, 0, 0, 255];
+        assert_eq!(
+            gray_to_alpha(&src),
+            Ok(vec![255, 255, 255, 200, 0, 0, 0, 0, 128, 128, 128, 128, 255, 0, 0, 76])
+        );
+    }
+
+    #[test]
+    fn gray_to_alpha_restores_the_alpha_alpha_to_gray_showed() {
+        let src: Vec<u8> = (0..=255u8).flat_map(|a| [a / 2, 255 - a, 9, a]).collect();
+        let back = gray_to_alpha(&alpha_to_gray(&src).unwrap()).unwrap();
+        for (out, px) in back.chunks_exact(4).zip(src.chunks_exact(4)) {
+            assert_eq!(out[3], px[3]);
+        }
+        assert!(alpha_to_gray(&[1, 2, 3]).is_err());
+        assert!(gray_to_alpha(&[1, 2, 3, 4, 5]).is_err());
     }
 
     #[test]

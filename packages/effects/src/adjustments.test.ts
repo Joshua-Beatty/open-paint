@@ -9,8 +9,10 @@ import {
   ADJUSTMENT_IDS,
   ADJUSTMENT_OPS,
   adjustmentCpu,
+  alphaToGrayCpu,
   blackAndWhiteBinding,
   blackAndWhiteCpu,
+  grayToAlphaCpu,
   invertAlphaCpu,
   invertColorsCpu,
   planAdjustment,
@@ -36,7 +38,7 @@ function pixels(...rgba: number[][]): Surface {
 }
 
 describe("adjustment descriptors (ADJ-MENU-02, ADJ-COMMON-01)", () => {
-  it("registers the four adjustments in the adjustment category, flat and without a submenu", () => {
+  it("registers the adjustments in the adjustment category, flat and without a submenu", () => {
     const registry = new EffectRegistry();
     registerBuiltinEffects(registry, 2);
     for (const id of ADJUSTMENT_IDS) {
@@ -49,7 +51,7 @@ describe("adjustment descriptors (ADJ-MENU-02, ADJ-COMMON-01)", () => {
 
   it("makes only Sepia configurable, with the Intensity dialog", () => {
     expect(sepiaDescriptor().configurable).toBe(true);
-    for (const id of ["invertColors", "invertAlpha", "blackAndWhite"] as const) {
+    for (const id of ADJUSTMENT_IDS.filter((id) => id !== "sepia")) {
       const registry = new EffectRegistry();
       registerBuiltinEffects(registry, 2);
       const descriptor = registry.get(id);
@@ -185,6 +187,21 @@ describe("adjustment CPU references (ADJ-INVCOL, ADJ-INVALPHA, ADJ-BW, ADJ-SEPIA
     expect([...out.data]).toEqual([10, 20, 30, 0, 200, 100, 0, 255, 128, 128, 128, 178]);
   });
 
+  it("shows the alpha as an opaque gray: white where opaque, black where transparent", () => {
+    const out = alphaToGrayCpu(input);
+    expect([...out.data]).toEqual([255, 255, 255, 255, 0, 0, 0, 255, 77, 77, 77, 255]);
+  });
+
+  it("scales the alpha by the luma and keeps color: black turns transparent", () => {
+    const out = grayToAlphaCpu(pixels([255, 255, 255, 200], [0, 0, 0, 255], [128, 128, 128, 255]));
+    expect([...out.data]).toEqual([255, 255, 255, 200, 0, 0, 0, 0, 128, 128, 128, 128]);
+  });
+
+  it("gets a layer's alpha back from Alpha to Gray with Gray to Alpha", () => {
+    const back = grayToAlphaCpu(alphaToGrayCpu(input));
+    expect([back.data[3], back.data[7], back.data[11]]).toEqual([255, 0, 77]);
+  });
+
   it("makes each color its luma and keeps alpha", () => {
     const out = blackAndWhiteCpu(input);
     expect(out.data[0]).toBe(out.data[1]);
@@ -212,6 +229,12 @@ describe("adjustment CPU references (ADJ-INVCOL, ADJ-INVALPHA, ADJ-BW, ADJ-SEPIA
     expect([...adjustmentCpu("sepia", input, 100).data]).toEqual([
       ...sepiaCpu(input, { intensity: 100 }).data,
     ]);
+    expect([...adjustmentCpu("alphaToGray", input, 50).data]).toEqual([
+      ...alphaToGrayCpu(input).data,
+    ]);
+    expect([...adjustmentCpu("grayToAlpha", input, 50).data]).toEqual([
+      ...grayToAlphaCpu(input).data,
+    ]);
   });
 
   it("leaves the input untouched", () => {
@@ -227,6 +250,10 @@ describe("adjustment plans for the WGSL twin", () => {
     expect(planAdjustment("invertColors", 50).op).toBe(ADJUSTMENT_OPS.invertColors);
     expect(planAdjustment("invertAlpha", 50).op).toBe(1);
     expect(planAdjustment("blackAndWhite", 50).op).toBe(2);
+    expect(planAdjustment("alphaToGray", 50).op).toBe(13);
+    expect(planAdjustment("grayToAlpha", 50).op).toBe(14);
+    expect(ADJUSTMENTS_WGSL).toContain("p.op == 13u");
+    expect(ADJUSTMENTS_WGSL).toContain("p.op == 14u");
     const sepia = planAdjustment("sepia", 50);
     expect(sepia.op).toBe(3);
     expect(sepia.exponents[0]).toBeCloseTo(0.8, 6);

@@ -16,6 +16,8 @@ export const GPU_EFFECT_IDS: ReadonlySet<string> = new Set([
   "invertAlpha",
   "blackAndWhite",
   "sepia",
+  "alphaToGray",
+  "grayToAlpha",
   "brightnessContrast",
   "hueSaturation",
   "posterize",

@@ -150,6 +150,8 @@ export const enUS = {
   "effect.gaussianBlur": "Gaussian Blur",
   "effect.invertColors": "Invert Colors",
   "effect.invertAlpha": "Invert Alpha",
+  "effect.alphaToGray": "Alpha to Gray",
+  "effect.grayToAlpha": "Gray to Alpha",
   "effect.blackAndWhite": "Black and White",
   "effect.sepia": "Sepia",
   "effect.temperatureTint": "Temperature / Tint",
