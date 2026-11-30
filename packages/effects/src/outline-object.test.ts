@@ -18,6 +18,7 @@ import {
   outlineObjectParams,
   outlineObjectReach,
   outlineObjectSchema,
+  outlineObjectSoftness,
   registerBuiltinEffects,
 } from "./index";
 
@@ -64,8 +65,8 @@ describe("Outline Object descriptor and schema", () => {
       "color",
       "onlyOutline",
     ]);
-    expect(properties[0]).toMatchObject({ kind: "double", defaultValue: 3, min: 1, max: 50 });
-    expect(properties[1]).toMatchObject({ kind: "double", defaultValue: 0, min: 0, max: 1 });
+    expect(properties[0]).toMatchObject({ kind: "int32", defaultValue: 3, min: 1, max: 50 });
+    expect(properties[1]).toMatchObject({ kind: "int32", defaultValue: 0, min: 0, max: 50 });
     expect(properties[2]).toMatchObject({
       kind: "color",
       defaultValue: BLACK,
@@ -93,6 +94,7 @@ describe("Outline Object descriptor and schema", () => {
       onlyOutline: true,
     });
     expect(outlineObjectParams({ width: 0 }).width).toBe(1);
+    expect(outlineObjectParams({ width: 7, softness: 3 })).toMatchObject({ width: 7, softness: 3 });
   });
 
   it("is listed in the Object submenu with its dialog ellipsis", () => {
@@ -151,7 +153,7 @@ describe("Outline Object CPU reference", () => {
     const out = outlineObjectCpu(square(31, 13, 18, [9, 9, 9]), {
       ...DEFAULTS,
       width: 8,
-      softness: 1,
+      softness: 8,
       onlyOutline: true,
     });
     const alphas = [5, 7, 9, 11, 12].map((x) => pixel(out, x, 15)[3] ?? 0);
@@ -178,6 +180,24 @@ describe("Outline Object plan and shader", () => {
   it("searches one pixel past the width, rounded up", () => {
     expect(outlineObjectReach(DEFAULTS)).toBe(4);
     expect(outlineObjectReach({ ...DEFAULTS, width: 6.5 })).toBe(8);
+  });
+
+  it("gives the kernels Softness as the part of the width that fades, at most all of it", () => {
+    expect(outlineObjectSoftness(DEFAULTS)).toBe(0);
+    expect(outlineObjectSoftness({ ...DEFAULTS, width: 8, softness: 2 })).toBe(0.25);
+    expect(outlineObjectSoftness({ ...DEFAULTS, width: 8, softness: 50 })).toBe(1);
+  });
+
+  it("fades only the outer Softness pixels of the line", () => {
+    const params = { ...DEFAULTS, width: 8, softness: 3, onlyOutline: true };
+    const out = outlineObjectCpu(square(31, 13, 18, [9, 9, 9]), params);
+    // From the object outwards: five solid pixels, then the fade to nothing.
+    for (const x of [12, 11, 10, 9, 8]) expect(pixel(out, x, 15)[3]).toBe(255);
+    const fade = [7, 6, 5].map((x) => pixel(out, x, 15)[3] ?? 0);
+    expect([...fade].sort((a, b) => b - a)).toEqual(fade);
+    expect(fade[0]).toBeLessThan(255);
+    expect(fade.at(-1)).toBeGreaterThan(0);
+    expect(pixel(out, 4, 15)[3]).toBe(0);
   });
 
   it("ships the three stages the engine dispatches and a twelve-field uniform", () => {

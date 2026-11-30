@@ -14,11 +14,13 @@ import {
   FLIP_OBJECT_PARAMS_BYTES,
   FLIP_OBJECT_WGSL,
   type FlipObjectParams,
-  featherObjectWeights,
+  featherObjectFrame,
+  featherObjectReach,
   OUTLINE_OBJECT_PARAMS_BYTES,
   OUTLINE_OBJECT_WGSL,
   type OutlineObjectParams,
   outlineObjectReach,
+  outlineObjectSoftness,
   planAlignObject,
   planDropShadow,
 } from "@openpaint/effects";
@@ -232,7 +234,7 @@ export class GpuOutlineObject {
     view.setInt32(8, outlineObjectReach(params), true);
     view.setUint32(12, params.onlyOutline ? 1 : 0, true);
     view.setFloat32(16, params.width, true);
-    view.setFloat32(20, params.softness, true);
+    view.setFloat32(20, outlineObjectSoftness(params), true);
     view.setFloat32(24, params.color.r, true);
     view.setFloat32(28, params.color.g, true);
     view.setFloat32(32, params.color.b, true);
@@ -245,13 +247,13 @@ export class GpuOutlineObject {
   }
 }
 
-const FEATHER_OBJECT_ENTRIES = ["blur_h", "blur_v", "fade"] as const;
-const FEATHER_OBJECT_SLOTS = { src: 1, plane_a: 2, plane_b: 3, weights: 4, dst: 5 } as const;
+const FEATHER_OBJECT_ENTRIES = ["seed_columns", "min_rows", "fade"] as const;
+const FEATHER_OBJECT_SLOTS = { src: 1, plane_a: 2, plane_b: 3, dst: 4 } as const;
 
 /**
- * Feather Object on WebGPU. Three stages run in one compute pass: the blur of the object's mask in
- * two separable passes, then the fade of the alpha. The stages mirror
- * `object_edge::feather_object_rgba8`, and the Rust plan supplies the kernel.
+ * Feather Object on WebGPU. Three stages run in one compute pass: the two passes of the distance
+ * transform to the nearest transparent pixel, then the fade of the alpha. The stages mirror
+ * `object_edge::feather_object_rgba8`.
  */
 export class GpuFeatherObject {
   readonly #device: GPUDevice;
@@ -269,31 +271,29 @@ export class GpuFeatherObject {
     );
   }
 
-  /** Returns `input` with its object's edge faded, as a new surface with straight alpha. */
+  /** Returns `input` with its object's edge moved in and faded, as a new surface. */
   async run(input: Surface, params: FeatherObjectParams): Promise<Surface> {
     const { width, height } = input;
     if (width === 0 || height === 0) return new Surface(width, height);
-    const weights = featherObjectWeights(params);
+    const { document, origin } = featherObjectFrame(params, input);
     const view = new DataView(new ArrayBuffer(FEATHER_OBJECT_PARAMS_BYTES));
     view.setUint32(0, width, true);
     view.setUint32(4, height, true);
-    view.setInt32(8, (weights.length - 1) / 2, true);
-    return runPlaneStages(
-      this.#device,
-      this.#pipelines,
-      input,
-      view.buffer,
-      FEATHER_OBJECT_SLOTS,
-      [
-        ["blur_h", ["src", "plane_a", "weights"]],
-        ["blur_v", ["plane_a", "plane_b", "weights"]],
-        ["fade", ["src", "plane_b", "dst"]],
-      ],
-      weights,
-    );
+    view.setInt32(8, featherObjectReach(params), true);
+    view.setUint32(12, params.fadeCanvasEdges ? 1 : 0, true);
+    view.setFloat32(16, params.radius, true);
+    view.setFloat32(20, params.softness, true);
+    view.setInt32(24, origin.x, true);
+    view.setInt32(28, origin.y, true);
+    view.setInt32(32, document.width, true);
+    view.setInt32(36, document.height, true);
+    return runPlaneStages(this.#device, this.#pipelines, input, view.buffer, FEATHER_OBJECT_SLOTS, [
+      ["seed_columns", ["src", "plane_a"]],
+      ["min_rows", ["plane_a", "plane_b"]],
+      ["fade", ["src", "plane_b", "dst"]],
+    ]);
   }
 }
-
 /**
  * Align Object (FX-OBJ-ALIGN) on WebGPU: one dispatch translates the object by the plan's offset.
  * The object box comes from the shared Rust/WASM scan (`planAlignObject`), and the shader mirrors

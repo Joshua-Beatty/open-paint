@@ -322,9 +322,10 @@ export {
   featherObjectBinding,
   featherObjectCpu,
   featherObjectDescriptor,
+  featherObjectFrame,
   featherObjectParams,
+  featherObjectReach,
   featherObjectSchema,
-  featherObjectWeights,
 } from "./feather-object";
 export { FEATHER_OBJECT_PARAMS_BYTES, FEATHER_OBJECT_WGSL } from "./feather-object-wgsl";
 export {
@@ -587,6 +588,7 @@ export {
   outlineObjectParams,
   outlineObjectReach,
   outlineObjectSchema,
+  outlineObjectSoftness,
 } from "./outline-object";
 export { OUTLINE_OBJECT_PARAMS_BYTES, OUTLINE_OBJECT_WGSL } from "./outline-object-wgsl";
 export { OUTLINE_PARAMS_BYTES, OUTLINE_WGSL } from "./outline-wgsl";

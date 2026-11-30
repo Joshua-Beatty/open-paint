@@ -1363,15 +1363,15 @@ const OUTLINE_OBJECT_SHAPES: readonly Omit<OutlineObjectCase, "expected">[] = [
   {
     id: "outline-object-soft-tinted",
     params: {
-      width: 6.5,
-      softness: 0.7,
+      width: 7,
+      softness: 5,
       color: { r: 0.2, g: 0.4, b: 1, a: 0.8 },
       onlyOutline: false,
     },
   },
   {
     id: "outline-object-only-outline",
-    params: { width: 1.5, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
+    params: { width: 2, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
   },
 ];
 
@@ -1388,10 +1388,15 @@ export interface FeatherObjectCase {
   readonly expected: string;
 }
 
+function feather(radius: number, softness: number, fadeCanvasEdges: boolean): FeatherObjectParams {
+  return { radius, softness, fadeCanvasEdges, origin: undefined, document: undefined };
+}
+
 const FEATHER_OBJECT_SHAPES: readonly Omit<FeatherObjectCase, "expected">[] = [
-  { id: "feather-object-default", params: { radius: 4 } },
-  { id: "feather-object-fine", params: { radius: 1.5 } },
-  { id: "feather-object-wide", params: { radius: 12 } },
+  { id: "feather-object-default", params: feather(5, 5, false) },
+  { id: "feather-object-hard", params: feather(2, 0, false) },
+  { id: "feather-object-part-soft", params: feather(4, 2, false) },
+  { id: "feather-object-canvas-edges", params: feather(3, 3, true) },
 ];
 
 export const FEATHER_OBJECT_CASES: readonly FeatherObjectCase[] = FEATHER_OBJECT_SHAPES.map(

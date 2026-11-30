@@ -1116,25 +1116,36 @@ pub fn outline_object_rgba8(
     .map_err(|message| JsError::new(&message))
 }
 
-/// The Gaussian weights of Feather Object's blur for `radius` (see
-/// `object_edge::feather_object_weights`).
+/// Feather Object of a straight-alpha RGBA8 image that sits at (`origin_x`, `origin_y`) in a
+/// `document_width` x `document_height` document (see `object_edge::feather_object_rgba8`).
 #[wasm_bindgen]
-pub fn feather_object_weights(radius: f32) -> Result<Vec<f32>, JsError> {
-    object_edge::feather_object_weights(radius).map_err(|message| JsError::new(&message))
-}
-
-/// Feather Object of a straight-alpha RGBA8 image (see `object_edge::feather_object_rgba8`).
-#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
 pub fn feather_object_rgba8(
     src: &[u8],
     width: u32,
     height: u32,
-    radius: f32,
+    radius: u32,
+    softness: u32,
+    fade_document_edges: bool,
+    origin_x: i32,
+    origin_y: i32,
+    document_width: i32,
+    document_height: i32,
 ) -> Result<Vec<u8>, JsError> {
-    object_edge::feather_object_rgba8(src, width as usize, height as usize, radius)
-        .map_err(|message| JsError::new(&message))
+    object_edge::feather_object_rgba8(
+        src,
+        width as usize,
+        height as usize,
+        radius,
+        softness,
+        fade_document_edges,
+        object_edge::FeatherFrame {
+            origin: (origin_x, origin_y),
+            document: (document_width, document_height),
+        },
+    )
+    .map_err(|message| JsError::new(&message))
 }
-
 /// Align Object's object box over a straight-alpha RGBA8 image as `[x1, y1, x2, y2]`, or an empty
 /// array when there is no object. `coverage` is one byte per pixel, or empty for no selection (see
 /// `align::align_object_box`).

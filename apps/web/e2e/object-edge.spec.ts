@@ -144,6 +144,36 @@ test("Feather Object fades the object's edge and keeps its middle", async ({ pag
   }).toPass();
 });
 
+test("Feather Object with Softness 0 cuts the edge in by the radius, in whole pixels", async ({
+  page,
+}) => {
+  await drawObject(page);
+  const before = await boxes(page);
+
+  await openObjectEffect(page, "Feather Object");
+  const dialog = page.getByRole("dialog", { name: "Feather Object" });
+  await expect(dialog.getByText("Also fade at the canvas edges")).toBeVisible();
+  const radius = dialog.getByRole("textbox", { name: "Radius" });
+  await radius.fill("10");
+  await radius.press("Tab");
+  const softness = dialog.getByRole("textbox", { name: "Softness" });
+  await softness.fill("0");
+  await softness.press("Tab");
+  await expect(radius).toHaveValue("10");
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(LAST_STEP)).toHaveText("Feather Object");
+
+  await expect(async () => {
+    // Ten image pixels are gone from every side, which is at least eight on screen at this zoom.
+    const after = await boxes(page);
+    expect(after.dark.left - before.dark.left).toBeGreaterThanOrEqual(8);
+    expect(after.dark.top - before.dark.top).toBeGreaterThanOrEqual(8);
+    expect(before.dark.right - after.dark.right).toBeGreaterThanOrEqual(8);
+    expect(before.dark.bottom - after.dark.bottom).toBeGreaterThanOrEqual(8);
+    expect(after.dark.left - before.dark.left).toBeLessThanOrEqual(16);
+  }).toPass();
+});
 test("Alpha to Gray shows the layer's transparency, and Gray to Alpha turns it back into transparency", async ({
   page,
 }) => {

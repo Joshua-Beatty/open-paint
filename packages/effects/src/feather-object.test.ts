@@ -10,12 +10,14 @@ import {
   FEATHER_OBJECT_ID,
   FEATHER_OBJECT_PARAMS_BYTES,
   FEATHER_OBJECT_WGSL,
+  type FeatherObjectParams,
   featherObjectBinding,
   featherObjectCpu,
   featherObjectDescriptor,
+  featherObjectFrame,
   featherObjectParams,
+  featherObjectReach,
   featherObjectSchema,
-  featherObjectWeights,
   registerBuiltinEffects,
 } from "./index";
 
@@ -44,6 +46,19 @@ function pixel(surface: Surface, x: number, y: number): number[] {
   return [...surface.data.slice(at, at + 4)];
 }
 
+function feather(radius: number, softness: number, fadeCanvasEdges = false): FeatherObjectParams {
+  return { radius, softness, fadeCanvasEdges, origin: undefined, document: undefined };
+}
+
+/** The alphas along the middle row of a feathered 25 px square that starts at x = 8, from its edge in. */
+function feathered(radius: number, softness: number): number[] {
+  const out = featherObjectCpu(
+    box(41, 41, [8, 33], [8, 33], [200, 100, 50]),
+    feather(radius, softness),
+  );
+  return Array.from({ length: 13 }, (_, i) => pixel(out, 8 + i, 20)[3] ?? 0);
+}
+
 describe("Feather Object descriptor and schema", () => {
   it("is a configurable Object effect that works in the document's space", () => {
     expect(featherObjectDescriptor()).toMatchObject({
@@ -57,19 +72,30 @@ describe("Feather Object descriptor and schema", () => {
     });
   });
 
-  it("has one Radius from 0 to 50 pixels, 4 by default", () => {
+  it("has Radius and Softness in whole pixels and the canvas-edge checkbox", () => {
     const properties = featherObjectSchema().properties;
-    expect(properties).toHaveLength(1);
-    expect(properties[0]).toMatchObject({
-      kind: "double",
-      key: "radius",
-      defaultValue: 4,
-      min: 0,
-      max: 50,
+    expect(properties.map((property) => property.key)).toEqual([
+      "radius",
+      "softness",
+      "fadeCanvasEdges",
+    ]);
+    expect(properties[0]).toMatchObject({ kind: "int32", defaultValue: 5, min: 0, max: 50 });
+    expect(properties[1]).toMatchObject({ kind: "int32", defaultValue: 5, min: 0, max: 50 });
+    expect(properties[2]).toMatchObject({
+      kind: "boolean",
+      defaultValue: false,
+      control: { description: "property.fadeCanvasEdges" },
     });
-    expect(featherObjectParams({})).toEqual({ radius: 4 });
-    expect(featherObjectParams({ radius: 900 })).toEqual({ radius: 50 });
-    expect(featherObjectParams({ radius: -1 })).toEqual({ radius: 0 });
+  });
+
+  it("reads the defaults, clamps out-of-range values and takes the region's place in the document", () => {
+    expect(featherObjectParams({})).toEqual(feather(5, 5));
+    expect(featherObjectParams({ radius: 900, softness: -3, fadeCanvasEdges: true })).toEqual(
+      feather(50, 0, true),
+    );
+    const document = { width: 800, height: 600 };
+    const origin = { x: 10, y: 20 };
+    expect(featherObjectParams({}, document, 0, origin)).toMatchObject({ document, origin });
   });
 
   it("is listed in the Object submenu with its dialog ellipsis", () => {
@@ -81,24 +107,37 @@ describe("Feather Object descriptor and schema", () => {
 });
 
 describe("Feather Object CPU reference", () => {
-  it("fades the alpha towards the object's edge and keeps the inside and the colors", () => {
-    const input = box(41, 41, [8, 33], [8, 33], [200, 100, 50]);
-    const out = featherObjectCpu(input, { radius: 6 });
-    const alphas = [8, 9, 10, 12, 15, 20].map((x) => pixel(out, x, 20)[3] ?? 0);
+  it("fades over the whole radius when Softness equals it, and keeps the inside and the colors", () => {
+    const alphas = feathered(6, 6);
     expect([...alphas].sort((a, b) => a - b)).toEqual(alphas);
-    expect(alphas[0]).toBeLessThan(40);
-    expect(alphas.at(-1)).toBe(255);
+    expect(alphas[0]).toBeGreaterThan(0);
+    expect(alphas[0]).toBeLessThan(16);
+    expect(alphas[5]).toBeLessThan(255);
+    expect(alphas[6]).toBe(255);
+    const out = featherObjectCpu(box(41, 41, [8, 33], [8, 33], [200, 100, 50]), feather(6, 6));
     expect(pixel(out, 8, 20).slice(0, 3)).toEqual([200, 100, 50]);
     expect(pixel(out, 20, 20)).toEqual([200, 100, 50, 255]);
     expect(pixel(out, 3, 20)).toEqual([0, 0, 0, 0]);
   });
 
-  it("fades further in with a larger radius", () => {
-    const input = box(61, 61, [10, 51], [10, 51], [9, 9, 9]);
-    const narrow = featherObjectCpu(input, { radius: 3 });
-    const wide = featherObjectCpu(input, { radius: 12 });
-    expect(pixel(wide, 14, 30)[3]).toBeLessThan(pixel(narrow, 14, 30)[3] ?? 0);
-    expect(pixel(narrow, 14, 30)[3]).toBeGreaterThan(250);
+  it("cuts exactly the radius off the edge, hard, at Softness 0", () => {
+    const alphas = feathered(6, 0);
+    expect(alphas.slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(alphas[6]).toBe(255);
+  });
+
+  it("cuts the first pixels hard and fades only the last Softness pixels of the radius", () => {
+    const alphas = feathered(10, 4);
+    expect(alphas.slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(alphas[6]).toBeGreaterThan(0);
+    expect(alphas[6]).toBeLessThan(40);
+    expect(alphas[9]).toBeGreaterThan(215);
+    expect(alphas[9]).toBeLessThan(255);
+    expect(alphas[10]).toBe(255);
+  });
+
+  it("treats a Softness past the radius as the radius", () => {
+    expect(feathered(6, 50)).toEqual(feathered(6, 6));
   });
 
   it("never raises an alpha", () => {
@@ -106,40 +145,62 @@ describe("Feather Object CPU reference", () => {
     for (let i = 3; i < input.data.length; i += 4) {
       if ((input.data[i] ?? 0) > 0) input.data[i] = ((i * 37) % 255) + 1;
     }
-    const out = featherObjectCpu(input, { radius: 4 });
+    const out = featherObjectCpu(input, feather(4, 2));
     for (let i = 3; i < input.data.length; i += 4) {
       expect(out.data[i]).toBeLessThanOrEqual(input.data[i] ?? 0);
     }
   });
 
-  it("does not fade where the object runs off the layer", () => {
-    const out = featherObjectCpu(box(20, 9, [0, 10], [0, 9], [9, 9, 9]), { radius: 4 });
+  it("does not fade where the object runs off the canvas, unless the checkbox is on", () => {
+    const input = box(20, 9, [0, 10], [0, 9], [9, 9, 9]);
+    const kept = featherObjectCpu(input, feather(3, 0));
+    expect(pixel(kept, 0, 4)[3]).toBe(255);
+    expect(pixel(kept, 9, 4)[3]).toBe(0);
+    const faded = featherObjectCpu(input, feather(3, 0, true));
+    expect(pixel(faded, 0, 4)[3]).toBe(0);
+    expect(pixel(faded, 4, 2)[3]).toBe(0);
+    expect(pixel(faded, 4, 4)[3]).toBe(255);
+  });
+
+  it("counts the canvas edges, not the edges of the region a selection gives it", () => {
+    const input = box(20, 9, [0, 10], [0, 9], [9, 9, 9]);
+    const inner: FeatherObjectParams = {
+      ...feather(3, 0, true),
+      origin: { x: 30, y: 0 },
+      document: { width: 100, height: 9 },
+    };
+    const out = featherObjectCpu(input, inner);
     expect(pixel(out, 0, 4)[3]).toBe(255);
-    expect(pixel(out, 9, 4)[3]).toBeLessThan(60);
+    expect(pixel(out, 0, 2)[3]).toBe(0);
   });
 
   it("leaves the layer as it is at radius 0, and the input untouched", () => {
     const input = box(9, 9, [3, 6], [3, 6], [1, 2, 3]);
     const before = [...input.data];
-    expect([...featherObjectCpu(input, { radius: 0 }).data]).toEqual(before);
-    featherObjectCpu(input, { radius: 3 });
+    expect([...featherObjectCpu(input, feather(0, 5)).data]).toEqual(before);
+    featherObjectCpu(input, feather(3, 1));
     expect([...input.data]).toEqual(before);
   });
 });
 
 describe("Feather Object plan and shader", () => {
-  it("blurs with a Gaussian of half the radius", () => {
-    expect([...featherObjectWeights({ radius: 0 })]).toEqual([1]);
-    const weights = featherObjectWeights({ radius: 4 });
-    expect(weights.length).toBe(2 * Math.ceil(3 * (4 / 2)) + 1);
-    expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 5);
+  it("searches one pixel past the radius", () => {
+    expect(featherObjectReach(feather(0, 0))).toBe(1);
+    expect(featherObjectReach(feather(12, 4))).toBe(13);
   });
 
-  it("ships the three stages the engine dispatches and a four-field uniform", () => {
-    for (const entry of ["fn blur_h(", "fn blur_v(", "fn fade("]) {
+  it("runs in the input's own frame when the host gives none", () => {
+    expect(featherObjectFrame(feather(1, 1), { width: 7, height: 5 })).toEqual({
+      document: { width: 7, height: 5 },
+      origin: { x: 0, y: 0 },
+    });
+  });
+
+  it("ships the three stages the engine dispatches and a twelve-field uniform", () => {
+    for (const entry of ["fn seed_columns(", "fn min_rows(", "fn fade("]) {
       expect(FEATHER_OBJECT_WGSL).toContain(entry);
     }
-    expect(FEATHER_OBJECT_PARAMS_BYTES).toBe(16);
+    expect(FEATHER_OBJECT_PARAMS_BYTES).toBe(48);
   });
 });
 
@@ -152,10 +213,11 @@ describe("Feather Object binding", () => {
     expect(pixel(out, 15, 15)[3]).toBe(255);
   });
 
-  it("reports radius 0 as leaving the layer unchanged, so OK records nothing", () => {
+  it("reports radius 0 without canvas edges as unchanged, so OK records nothing", () => {
     const binding = featherObjectBinding();
-    expect(binding.unchanged?.({ radius: 0 })).toBe(true);
-    expect(binding.unchanged?.({ radius: 0.5 })).toBe(false);
+    expect(binding.unchanged?.(feather(0, 3))).toBe(true);
+    expect(binding.unchanged?.(feather(1, 0))).toBe(false);
+    expect(binding.unchanged?.(feather(0, 0, true))).toBe(false);
   });
 
   it("is registered among the built-in effects, after Outline Object", () => {

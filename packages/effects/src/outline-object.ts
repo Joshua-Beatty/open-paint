@@ -19,9 +19,12 @@ const DEFAULT_COLOR: ColorValue = { r: 0, g: 0, b: 0, a: 1 };
 
 /** Parameters of Outline Object. */
 export interface OutlineObjectParams {
-  /** The line's width in pixels, 1 to 50 (the engine accepts 0 to 100). */
+  /** The line's width, 1 to 50 whole pixels (the engine accepts 0 to 100). */
   readonly width: number;
-  /** Softness, 0 to 1: how much of the width the line fades over, outwards. */
+  /**
+   * How many of the width's outer pixels fade out, 0 to 50 whole pixels and at most the width.
+   * 0 draws a solid line, and the width fades the whole line.
+   */
   readonly softness: number;
   /** The line color, straight, in the document's space. Its alpha is the line's opacity. */
   readonly color: ColorValue;
@@ -37,27 +40,21 @@ export function outlineObjectSchema(color: ColorValue = DEFAULT_COLOR): Property
   return definePropertySchema({
     properties: [
       {
-        kind: "double",
+        kind: "int32",
         key: "width",
         label: "property.width",
         defaultValue: 3,
         min: 1,
         max: 50,
-        control: { decimalPlaces: 1, useExponentialScale: true },
       },
       {
-        kind: "double",
+        kind: "int32",
         key: "softness",
         label: "property.softness",
         defaultValue: 0,
         min: 0,
-        max: 1,
-        control: {
-          decimalPlaces: 2,
-          upDownIncrement: 0.01,
-          sliderSmallChange: 0.05,
-          sliderLargeChange: 0.25,
-        },
+        max: 50,
+        control: { footnote: "property.outlineSoftnessNote" },
       },
       {
         kind: "color",
@@ -126,6 +123,12 @@ export function outlineObjectReach(params: OutlineObjectParams): number {
   return outline_object_reach(params.width);
 }
 
+/** The part of the line that fades, 0 to 1, which the kernels take: Softness over Width. */
+export function outlineObjectSoftness(params: OutlineObjectParams): number {
+  if (params.width <= 0) return 0;
+  return Math.min(params.softness, params.width) / params.width;
+}
+
 /** The Rust reference of Outline Object: the object over its outline, as a new surface. */
 export function outlineObjectCpu(input: Surface, params: OutlineObjectParams): Surface {
   const { color } = params;
@@ -134,7 +137,7 @@ export function outlineObjectCpu(input: Surface, params: OutlineObjectParams): S
     input.width,
     input.height,
     params.width,
-    params.softness,
+    outlineObjectSoftness(params),
     color.r,
     color.g,
     color.b,

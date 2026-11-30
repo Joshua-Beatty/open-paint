@@ -7,6 +7,7 @@ import {
   alignObjectCpu,
   type DropShadowParams,
   dropShadowCpu,
+  type FeatherObjectParams,
   featherObjectCpu,
   type OutlineObjectParams,
   outlineObjectCpu,
@@ -75,9 +76,9 @@ describe.runIf(device !== undefined)("Drop Shadow on WebGPU", () => {
 
 const OUTLINES: readonly OutlineObjectParams[] = [
   { width: 3, softness: 0, color: { r: 0, g: 0, b: 0, a: 1 }, onlyOutline: false },
-  { width: 6.5, softness: 0.7, color: { r: 0.2, g: 0.4, b: 1, a: 0.8 }, onlyOutline: false },
-  { width: 1.5, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
-  { width: 30, softness: 1, color: { r: 1, g: 1, b: 1, a: 1 }, onlyOutline: false },
+  { width: 7, softness: 5, color: { r: 0.2, g: 0.4, b: 1, a: 0.8 }, onlyOutline: false },
+  { width: 2, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
+  { width: 30, softness: 30, color: { r: 1, g: 1, b: 1, a: 1 }, onlyOutline: false },
 ];
 
 describe.runIf(device !== undefined)("Outline Object and Feather Object on WebGPU", () => {
@@ -94,18 +95,28 @@ describe.runIf(device !== undefined)("Outline Object and Feather Object on WebGP
     }
   });
 
-  it.each([0, 1.5, 4, 12])(
-    "feathers within 1 of the Rust reference at radius %d",
-    async (radius) => {
-      for (const input of [sample(47), objectImage()]) {
-        const actual = await new GpuFeatherObject(device as GPUDevice).run(input, { radius });
-        const expected = featherObjectCpu(input, { radius });
-        expect(maxDifference(actual.data, expected.data)).toBeLessThanOrEqual(1);
-      }
+  const FEATHERS: readonly FeatherObjectParams[] = [
+    { radius: 0, softness: 0, fadeCanvasEdges: false, origin: undefined, document: undefined },
+    { radius: 5, softness: 5, fadeCanvasEdges: false, origin: undefined, document: undefined },
+    { radius: 3, softness: 0, fadeCanvasEdges: false, origin: undefined, document: undefined },
+    { radius: 12, softness: 4, fadeCanvasEdges: true, origin: undefined, document: undefined },
+    {
+      radius: 6,
+      softness: 6,
+      fadeCanvasEdges: true,
+      origin: { x: 3, y: 0 },
+      document: { width: 60, height: 24 },
     },
-  );
-});
+  ];
 
+  it.each(FEATHERS)("feathers within 1 of the Rust reference for %o", async (params) => {
+    for (const input of [sample(47), objectImage()]) {
+      const actual = await new GpuFeatherObject(device as GPUDevice).run(input, params);
+      const expected = featherObjectCpu(input, params);
+      expect(maxDifference(actual.data, expected.data)).toBeLessThanOrEqual(1);
+    }
+  });
+});
 /** A transparent image with a small object of varied colors and alphas, faint pixels included. */
 function objectImage(): Surface {
   const input = sample(11);

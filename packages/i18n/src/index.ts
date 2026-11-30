@@ -207,6 +207,10 @@ export const enUS = {
   "effect.outlineObject": "Outline Object",
   "effect.featherObject": "Feather Object",
   "property.onlyDrawOutline": "Only draw outline",
+  "property.outlineSoftnessNote": "How many of the outer pixels of the line fade out.",
+  "property.featherSoftnessNote":
+    "How many of the last pixels of the radius fade in. 0 cuts a hard edge.",
+  "property.fadeCanvasEdges": "Also fade at the canvas edges",
   "property.objectEdgeNote":
     "This effect requires a layer with transparency. Make sure that the object is on its own layer.",
   "effect.alignObject": "Align Object",
