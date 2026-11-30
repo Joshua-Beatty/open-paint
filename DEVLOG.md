@@ -2880,3 +2880,11 @@ Short entries appended after each change (newest at the bottom). Record what was
 
 ## No auto-scroll while drawing by default
 - Dragging a stroke or selection past the canvas no longer scrolls the view: auto-scroll while drawing is off by default (owner request; overrides TL-HOTKEY-03 and spec 08's default). When turned on it scrolls only while the pointer is held in the 24 px band along the canvas edge for 200 ms, never while it's over the panels or outside the window.
+
+## Outline Object, Feather Object, Alpha to Gray, Gray to Alpha
+- Four effects added on the owner's request; none is in the spec. All have a Rust reference, a WGSL twin (within 1), goldens and an e2e test (`object-edge.spec.ts`).
+- Adjustments > Alpha to Gray: R = G = B = alpha and alpha 255, so opaque is white and transparent black. Adjustments > Gray to Alpha: alpha' = (luma * alpha + 127) / 255 in integers, colors kept, so black turns transparent and Gray to Alpha after Alpha to Gray gives the alpha back. No dialog, no shortcut; ops 13 and 14 of the shared adjustment shader.
+- Effects > Object > Outline Object (`object_edge.rs`): Width 1-50 (default 3), Softness 0-1, Color with alpha (defaults to the primary color when the dialog opens), Only draw outline. The line is drawn under the object in the document's space. Distance to the object is a two-pass squared distance transform over a cost per pixel taken from its alpha (2we - e^2 with e = 0.5 - alpha), which puts the line's outer edge exactly Width from an antialiased edge; any alpha above 0 counts as object. Softness stretches the fall-off inwards and eases it; near the object the soft fall-off is flatter than linear.
+- Effects > Object > Feather Object: Radius 0-50 (default 4). The object's mask (alpha above 0) is blurred with a Gaussian of sigma = radius / 2 and the alpha is scaled by 2 * blur - 1; samples past the layer repeat its edge, so an object running off the canvas isn't faded there. Radius 0 records nothing.
+- Follow-ups: the CPU reference of both is O(width) per pixel per pass (a few seconds at the largest sizes on 12 MP without a GPU); no icons or shortcuts yet.
+- Not from this change: `toolbar.spec.ts` (Deselect button, unsaved badge) and the float goldens `ellipse-grow`/`ellipse-nudge` fail on the commit before it as well.
