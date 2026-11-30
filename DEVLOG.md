@@ -2888,3 +2888,8 @@ Short entries appended after each change (newest at the bottom). Record what was
 - Effects > Object > Feather Object: Radius 0-50 (default 4). The object's mask (alpha above 0) is blurred with a Gaussian of sigma = radius / 2 and the alpha is scaled by 2 * blur - 1; samples past the layer repeat its edge, so an object running off the canvas isn't faded there. Radius 0 records nothing.
 - Follow-ups: the CPU reference of both is O(width) per pixel per pass (a few seconds at the largest sizes on 12 MP without a GPU); no icons or shortcuts yet.
 - Not from this change: `toolbar.spec.ts` (Deselect button, unsaved badge) and the float goldens `ellipse-grow`/`ellipse-nudge` fail on the commit before it as well.
+
+## Feather Object softness, whole-pixel sliders
+- Feather Object (owner request): Radius and Softness are whole pixels (0-50, default 5 and 5). The edge moves in by Radius and the last min(Softness, Radius) pixels fade in with an eased ramp; Softness 0 is a hard, antialiased cut. It now uses the distance to the nearest fully transparent pixel (the same two-pass transform as Outline Object) instead of a blurred mask. "Also fade at the canvas edges" (off by default) counts the document's edges as object edges; with a selection it is still the document's edges, not the region's.
+- Outline Object: Width (1-50) and Softness (0-50) are whole pixels; Softness is how many outer pixels of the line fade (at most the width). The kernels still take a fraction.
+- Open: Alpha to Gray and Gray to Alpha are to be compared with reference outputs made by hand from test images (inputs generated locally, not tracked); no result yet.
