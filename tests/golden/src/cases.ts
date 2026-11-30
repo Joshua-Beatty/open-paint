@@ -2061,6 +2061,8 @@ export interface AdjustmentCase {
     | "exposure"
     | "temperatureTint"
     | "highlightsShadows";
+  /** Alpha to Gray's Invert, or Gray to Alpha's white result. Only those two read it. */
+  readonly option?: boolean;
   /** Exposure, -200 to 200 (ADJ-EXPOSURE). Only Exposure reads it. */
   readonly exposure?: number;
   /** Temperature and Tint, -100 to 100 (ADJ-TT). Only Temperature / Tint reads them. */
@@ -2112,7 +2114,9 @@ export const ADJUSTMENT_CASES: readonly AdjustmentCase[] = (
     { id: "adjust-invertAlpha", adjustment: "invertAlpha" },
     { id: "adjust-blackAndWhite", adjustment: "blackAndWhite" },
     { id: "adjust-alphaToGray", adjustment: "alphaToGray" },
+    { id: "adjust-alphaToGray-inverted", adjustment: "alphaToGray", option: true },
     { id: "adjust-grayToAlpha", adjustment: "grayToAlpha" },
+    { id: "adjust-grayToAlpha-white", adjustment: "grayToAlpha", option: true },
     { id: "adjust-sepia-0", adjustment: "sepia", intensity: 0 },
     { id: "adjust-sepia-37", adjustment: "sepia", intensity: 37 },
     { id: "adjust-sepia-50", adjustment: "sepia", intensity: 50 },

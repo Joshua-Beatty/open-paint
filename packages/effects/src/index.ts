@@ -1,14 +1,13 @@
 import type { EffectRegistry } from "@openpaint/extension-api";
 import { addNoiseBinding } from "./add-noise";
 import {
-  alphaToGrayBinding,
   blackAndWhiteBinding,
-  grayToAlphaBinding,
   invertAlphaBinding,
   invertColorsBinding,
   sepiaBinding,
 } from "./adjustments";
 import { alignObjectBinding } from "./align-object";
+import { alphaToGrayBinding, grayToAlphaBinding } from "./alpha-gray";
 import { autoLevelBinding } from "./auto-level";
 import { bokehBlurBinding } from "./bokeh-blur";
 import { brightnessContrastBinding } from "./brightness-contrast";
@@ -80,18 +79,12 @@ export {
   type AdjustmentId,
   type AdjustmentPlan,
   adjustmentCpu,
-  alphaToGrayBinding,
-  alphaToGrayCpu,
-  alphaToGrayDescriptor,
   BLUR_WEIGHTS,
   blackAndWhiteBinding,
   blackAndWhiteCpu,
   blackAndWhiteDescriptor,
   CURVE_LUT_SIZE,
   CURVE_TABLES,
-  grayToAlphaBinding,
-  grayToAlphaCpu,
-  grayToAlphaDescriptor,
   identityPlan,
   invertAlphaBinding,
   invertAlphaCpu,
@@ -131,6 +124,30 @@ export {
   planAlignObject,
 } from "./align-object";
 export { ALIGN_OBJECT_PARAMS_BYTES, ALIGN_OBJECT_WGSL } from "./align-object-wgsl";
+export {
+  ALPHA_TO_GRAY_ID,
+  ALPHA_TO_GRAY_INVERTED_OP,
+  ALPHA_TO_GRAY_OP,
+  type AlphaToGrayParams,
+  alphaToGrayBinding,
+  alphaToGrayCpu,
+  alphaToGrayDescriptor,
+  alphaToGrayParams,
+  alphaToGrayPlan,
+  alphaToGraySchema,
+  GRAY_TO_ALPHA_COLORS,
+  GRAY_TO_ALPHA_ID,
+  GRAY_TO_ALPHA_OP,
+  GRAY_TO_ALPHA_WHITE_OP,
+  type GrayToAlphaColor,
+  type GrayToAlphaParams,
+  grayToAlphaBinding,
+  grayToAlphaCpu,
+  grayToAlphaDescriptor,
+  grayToAlphaParams,
+  grayToAlphaPlan,
+  grayToAlphaSchema,
+} from "./alpha-gray";
 export {
   type ApplyToRegionOptions,
   applyToRegion,

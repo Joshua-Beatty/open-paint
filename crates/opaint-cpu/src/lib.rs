@@ -794,19 +794,19 @@ pub fn invert_alpha_rgba8(src: &[u8]) -> Result<Vec<u8>, JsError> {
     adjust::invert_alpha(src).map_err(|message| JsError::new(&message))
 }
 
-/// Shows the alpha of a straight-alpha RGBA8 image as an opaque gray (see `adjust::alpha_to_gray`).
+/// Shows the alpha of a straight-alpha RGBA8 image as an opaque gray, inverted with `invert` (see
+/// `adjust::alpha_to_gray`).
 #[wasm_bindgen]
-pub fn alpha_to_gray_rgba8(src: &[u8]) -> Result<Vec<u8>, JsError> {
-    adjust::alpha_to_gray(src).map_err(|message| JsError::new(&message))
+pub fn alpha_to_gray_rgba8(src: &[u8], invert: bool) -> Result<Vec<u8>, JsError> {
+    adjust::alpha_to_gray(src, invert).map_err(|message| JsError::new(&message))
 }
 
-/// Scales the alpha of a straight-alpha RGBA8 image by its luma (see `adjust::gray_to_alpha`).
-/// Color is kept.
+/// Turns the luma of an RGBA8 image into the alpha of black, or with `white` of white (see
+/// `adjust::gray_to_alpha`).
 #[wasm_bindgen]
-pub fn gray_to_alpha_rgba8(src: &[u8]) -> Result<Vec<u8>, JsError> {
-    adjust::gray_to_alpha(src).map_err(|message| JsError::new(&message))
+pub fn gray_to_alpha_rgba8(src: &[u8], white: bool) -> Result<Vec<u8>, JsError> {
+    adjust::gray_to_alpha(src, white).map_err(|message| JsError::new(&message))
 }
-
 /// Replaces each color with its luma (ADJ-BW, see `adjust`). Alpha is kept.
 #[wasm_bindgen]
 pub fn black_and_white_rgba8(src: &[u8]) -> Result<Vec<u8>, JsError> {

@@ -2,6 +2,8 @@ import type { Surface } from "@openpaint/document";
 import {
   type AdjustmentPlan,
   adjustmentCpu,
+  alphaToGrayCpu,
+  alphaToGrayPlan,
   autoLevelCpu,
   autoLevelPlan,
   brightnessContrastCpu,
@@ -12,6 +14,8 @@ import {
   curvesPlan,
   exposureCpu,
   exposurePlan,
+  grayToAlphaCpu,
+  grayToAlphaPlan,
   HIGHLIGHTS_SHADOWS_DEFAULT_RADIUS,
   highlightsShadowsCpu,
   highlightsShadowsPlan,
@@ -32,6 +36,10 @@ import type { AdjustmentCase } from "./cases";
 /** The Rust reference output of one adjustment case. Requires the WASM kernels to be initialized. */
 export function adjustmentReference(kase: AdjustmentCase, input: Surface): Surface {
   switch (kase.adjustment) {
+    case "alphaToGray":
+      return alphaToGrayCpu(input, { invert: kase.option === true });
+    case "grayToAlpha":
+      return grayToAlphaCpu(input, { color: kase.option === true ? "white" : "black" });
     case "autoLevel":
       return autoLevelCpu(input);
     case "levels":
@@ -61,6 +69,10 @@ export function adjustmentReference(kase: AdjustmentCase, input: Surface): Surfa
 /** The WGSL plan of one adjustment case, the same numbers the Rust reference uses. */
 export function adjustmentPlanFor(kase: AdjustmentCase, input: Surface): AdjustmentPlan {
   switch (kase.adjustment) {
+    case "alphaToGray":
+      return alphaToGrayPlan({ invert: kase.option === true });
+    case "grayToAlpha":
+      return grayToAlphaPlan({ color: kase.option === true ? "white" : "black" });
     case "autoLevel":
       return autoLevelPlan(input);
     case "levels":

@@ -1,7 +1,5 @@
 import {
-  alpha_to_gray_rgba8,
   black_and_white_rgba8,
-  gray_to_alpha_rgba8,
   invert_alpha_rgba8,
   invert_colors_rgba8,
   sepia_exponents,
@@ -19,14 +17,7 @@ import {
 import type { EffectBinding } from "./framework/binding";
 
 /** The adjustments that this module builds, by registry id. */
-export const ADJUSTMENT_IDS = [
-  "invertColors",
-  "invertAlpha",
-  "blackAndWhite",
-  "sepia",
-  "alphaToGray",
-  "grayToAlpha",
-] as const;
+export const ADJUSTMENT_IDS = ["invertColors", "invertAlpha", "blackAndWhite", "sepia"] as const;
 export type AdjustmentId = (typeof ADJUSTMENT_IDS)[number];
 
 /** Sepia's declared default Intensity (ADJ-SEPIA table). */
@@ -52,8 +43,6 @@ export const ADJUSTMENT_OPS: Readonly<Record<AdjustmentId, number>> = {
   invertAlpha: 1,
   blackAndWhite: 2,
   sepia: 3,
-  alphaToGray: 13,
-  grayToAlpha: 14,
 };
 
 /**
@@ -136,26 +125,6 @@ export function blackAndWhiteDescriptor(): EffectDescriptor {
   );
 }
 
-export function alphaToGrayDescriptor(): EffectDescriptor {
-  return adjustmentDescriptor(
-    "alphaToGray",
-    "effect.alphaToGray",
-    "icon.alphaToGray",
-    false,
-    definePropertySchema({ properties: [] }),
-  );
-}
-
-export function grayToAlphaDescriptor(): EffectDescriptor {
-  return adjustmentDescriptor(
-    "grayToAlpha",
-    "effect.grayToAlpha",
-    "icon.grayToAlpha",
-    false,
-    definePropertySchema({ properties: [] }),
-  );
-}
-
 export function sepiaDescriptor(): EffectDescriptor {
   return adjustmentDescriptor("sepia", "effect.sepia", "icon.sepia", true, sepiaSchema());
 }
@@ -180,22 +149,6 @@ export function blackAndWhiteCpu(input: Surface): Surface {
   return rgbaSurface(input, black_and_white_rgba8(bytesOf(input)));
 }
 
-/**
- * The Rust reference of Alpha to Gray: the alpha as an opaque gray, white where the layer was
- * opaque and black where it was transparent. The input is not modified.
- */
-export function alphaToGrayCpu(input: Surface): Surface {
-  return rgbaSurface(input, alpha_to_gray_rgba8(bytesOf(input)));
-}
-
-/**
- * The Rust reference of Gray to Alpha: the alpha scaled by the luma, so white keeps its alpha and
- * black turns transparent. The colors are kept. The input is not modified.
- */
-export function grayToAlphaCpu(input: Surface): Surface {
-  return rgbaSurface(input, gray_to_alpha_rgba8(bytesOf(input)));
-}
-
 /** The Rust reference of Sepia. The input is not modified. */
 export function sepiaCpu(input: Surface, params: SepiaParams): Surface {
   return rgbaSurface(input, sepia_rgba8(bytesOf(input), params.intensity));
@@ -212,10 +165,6 @@ export function adjustmentCpu(id: AdjustmentId, input: Surface, intensity: numbe
       return blackAndWhiteCpu(input);
     case "sepia":
       return sepiaCpu(input, { intensity });
-    case "alphaToGray":
-      return alphaToGrayCpu(input);
-    case "grayToAlpha":
-      return grayToAlphaCpu(input);
   }
 }
 
@@ -232,16 +181,6 @@ export function invertAlphaBinding(): EffectBinding<NoParams> {
 /** The host binding of Black and White: its descriptor and CPU reference. */
 export function blackAndWhiteBinding(): EffectBinding<NoParams> {
   return nonConfigurable(blackAndWhiteDescriptor(), blackAndWhiteCpu);
-}
-
-/** The host binding of Alpha to Gray: its descriptor and CPU reference. */
-export function alphaToGrayBinding(): EffectBinding<NoParams> {
-  return nonConfigurable(alphaToGrayDescriptor(), alphaToGrayCpu);
-}
-
-/** The host binding of Gray to Alpha: its descriptor and CPU reference. */
-export function grayToAlphaBinding(): EffectBinding<NoParams> {
-  return nonConfigurable(grayToAlphaDescriptor(), grayToAlphaCpu);
 }
 
 /** The host binding of Sepia: its descriptor, parameter reader and CPU reference. */

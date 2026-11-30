@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** The history panel's step names, oldest first (UI-FTW-04). */
 const LAST_STEP = "ol.app-history-list li:last-child .app-history-name";
@@ -56,9 +56,19 @@ async function openObjectEffect(page: Page, name: string) {
   await expect(page.getByRole("dialog", { name })).toBeVisible();
 }
 
-async function runAdjustment(page: Page, name: string) {
+/** Opens an adjustment's dialog from the menu, lets `setup` change it, and accepts it. */
+async function runAdjustment(
+  page: Page,
+  name: string,
+  setup: (dialog: Locator) => Promise<void> = async () => {},
+) {
   await page.getByRole("button", { name: "Adjustments", exact: true }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog).toBeVisible();
+  await setup(dialog);
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(LAST_STEP)).toHaveText(name);
 }
 
@@ -174,7 +184,7 @@ test("Feather Object with Softness 0 cuts the edge in by the radius, in whole pi
     expect(after.dark.left - before.dark.left).toBeLessThanOrEqual(16);
   }).toPass();
 });
-test("Alpha to Gray shows the layer's transparency, and Gray to Alpha turns it back into transparency", async ({
+test("Alpha to Gray shows the layer's transparency, and Gray to Alpha turns brightness into transparency", async ({
   page,
 }) => {
   await drawObject(page);
@@ -182,20 +192,44 @@ test("Alpha to Gray shows the layer's transparency, and Gray to Alpha turns it b
 
   // Opaque pixels turn white and transparent ones black: the object is the only white left.
   await runAdjustment(page, "Alpha to Gray");
-  await expect(async () => {
-    const gray = await boxes(page);
-    expect(Math.abs(gray.white.left - before.dark.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(gray.white.right - before.dark.right)).toBeLessThanOrEqual(1);
-    expect(Math.abs(gray.white.top - before.dark.top)).toBeLessThanOrEqual(1);
-    expect(Math.abs(gray.white.bottom - before.dark.bottom)).toBeLessThanOrEqual(1);
-    expect(gray.dark.count).toBeGreaterThan(before.white.count / 2);
-  }).toPass();
+  const objectIsWhite = async () => {
+    const shown = await boxes(page);
+    expect(Math.abs(shown.white.left - before.dark.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shown.white.right - before.dark.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shown.white.top - before.dark.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shown.white.bottom - before.dark.bottom)).toBeLessThanOrEqual(1);
+    expect(shown.dark.count).toBeGreaterThan(before.white.count / 2);
+  };
+  await expect(objectIsWhite).toPass();
 
-  // Black turns transparent again, so the white background shows and nothing black is left.
+  // The default result is black, opaque where the image is dark: the white object turns
+  // transparent and shows the white background, so the picture looks the same.
   await runAdjustment(page, "Gray to Alpha");
+  await expect(objectIsWhite).toPass();
+  await page.keyboard.press("Control+Z");
+
+  // The white result is opaque where the image is light: the black around the object turns
+  // transparent, and nothing black is left.
+  await runAdjustment(page, "Gray to Alpha", async (dialog) => {
+    await dialog.getByText(/^White, opaque/).click();
+    await expect(dialog.getByRole("radio", { name: /^White/ })).toBeChecked();
+  });
   await expect(async () => {
     const back = await boxes(page);
     expect(back.dark.count).toBe(0);
     expect(back.white.count).toBeGreaterThanOrEqual(before.white.count + before.dark.count - 8);
+  }).toPass();
+});
+
+test("Alpha to Gray inverted shows opaque as black", async ({ page }) => {
+  await drawObject(page);
+  const before = await boxes(page);
+  await runAdjustment(page, "Alpha to Gray", async (dialog) => {
+    await dialog.getByText("Invert (opaque becomes black)").click();
+  });
+  await expect(async () => {
+    // The black object stays black and the transparent rest turns white: it looks as before.
+    const shown = await boxes(page);
+    expect(shown.dark).toEqual(before.dark);
   }).toPass();
 });
