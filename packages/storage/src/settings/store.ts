@@ -8,10 +8,13 @@ import {
 import {
   findDefinition,
   type GpuPerformanceClass,
+  LIVE_TOOLS_PREFIX,
+  REMEMBER_TOOLS_PATH,
   SETTING_DEFINITIONS,
   type SettingDefinition,
   type SettingsContext,
   type SettingValue,
+  TOOL_DEFAULTS_PREFIX,
 } from "./definitions";
 import { SETTINGS_MIGRATIONS, SETTINGS_SCHEMA_VERSION, type SettingsMigration } from "./migrations";
 import { defaultMirror, type MirrorStorage, writeMirror } from "./mirror";
@@ -65,6 +68,10 @@ interface Change {
  * The settings of one app instance (SET-STO-01..03, SET-STO-05, SET-STO-06). Reads are
  * synchronous from memory. Writes take effect at once, are batched and flushed to storage, and
  * are broadcast to the other open tabs. A removed record means the setting has its default.
+ *
+ * The live toolbar state (`tools.*`) is the exception while `app.rememberToolSettings` is off: it
+ * lives in memory for this session only. It starts from the tool defaults, and is neither written
+ * nor shared with other tabs, so each tab has its own toolbar.
  */
 export class SettingsStore {
   /** False when storage could not be opened, so settings live only for this session. */
@@ -72,7 +79,10 @@ export class SettingsStore {
   readonly #backend: SettingsBackend;
   /** The stored image: every record, including keys this build does not know. */
   readonly #records: Map<string, unknown>;
-  /** Stored, valid values of known settings. Absent entries have their defaults. */
+  /**
+   * Valid values of known settings: the stored ones, and the session's toolbar state while it is
+   * not remembered. Absent entries have their defaults.
+   */
   readonly #values = new Map<string, SettingValue>();
   readonly #pendingWrites = new Map<string, unknown>();
   readonly #pendingDeletes = new Set<string>();
@@ -280,7 +290,46 @@ export class SettingsStore {
       const value = normalizeSetting(definition, raw);
       if (value !== undefined) this.#values.set(key, value);
     }
+    if (!this.#remembersTools()) this.#startToolSession();
     if (this.#pendingWrites.size > 0 || this.#pendingDeletes.size > 0) this.#schedule();
+  }
+
+  #remembersTools(): boolean {
+    return this.#values.get(REMEMBER_TOOLS_PATH) === true;
+  }
+
+  /** Whether a path is toolbar state that lives for this session only. */
+  #sessionOnly(path: string, remembersTools: boolean): boolean {
+    return !remembersTools && path.startsWith(LIVE_TOOLS_PREFIX);
+  }
+
+  /**
+   * Starts a session whose toolbar state is not remembered: the toolbar state left in storage is
+   * dropped, and the toolbar starts from the tool defaults (SET-DLG-05).
+   */
+  #startToolSession(): void {
+    this.#forgetStoredTools(true);
+    for (const path of [...this.#values.keys()]) {
+      if (path.startsWith(LIVE_TOOLS_PREFIX)) this.#values.delete(path);
+    }
+    for (const [path, value] of [...this.#values]) {
+      if (!path.startsWith(TOOL_DEFAULTS_PREFIX)) continue;
+      const live = `${LIVE_TOOLS_PREFIX}${path.slice(TOOL_DEFAULTS_PREFIX.length)}`;
+      const definition = findDefinition(live);
+      if (definition) this.#values.set(live, cloneSetting(definition.type, value));
+    }
+  }
+
+  /** Drops the stored toolbar state. The values in use are kept. */
+  #forgetStoredTools(local: boolean): void {
+    for (const path of [...this.#records.keys()]) {
+      if (!path.startsWith(LIVE_TOOLS_PREFIX) || !findDefinition(path)) continue;
+      this.#records.delete(path);
+      if (local) {
+        this.#pendingWrites.delete(path);
+        this.#pendingDeletes.add(path);
+      }
+    }
   }
 
   /** Keeps the localStorage mirror equal to the effective values of mirrored settings. */
@@ -300,27 +349,37 @@ export class SettingsStore {
   }
 
   #storedChanges(match: (path: string) => boolean): Change[] {
-    return [...this.#records.keys()]
+    return [...new Set([...this.#records.keys(), ...this.#values.keys()])]
       .filter((path) => path !== SCHEMA_VERSION_KEY && findDefinition(path) && match(path))
       .map((path) => ({ path, value: undefined }));
   }
 
   /** Applies changes locally (written, mirrored, broadcast) or from another tab (in memory only). */
   #apply(changes: readonly Change[], local: boolean): void {
+    // Whether the toolbar state is remembered is read once, so a batch is handled one way.
+    const remembered = this.#remembersTools();
     const applied = changes.filter(
-      ({ path, value }) => value !== undefined || this.#records.has(path),
+      ({ path, value }) =>
+        // Another tab's toolbar is its own while the toolbar state is not remembered.
+        (local || !this.#sessionOnly(path, remembered)) &&
+        (value !== undefined || this.#records.has(path) || this.#values.has(path)),
     );
     if (applied.length === 0) return;
-    for (const { path, value } of applied) {
+    /** The changes that are stored and sent to the other tabs. */
+    const shared: Change[] = [];
+    for (const change of applied) {
+      const { path, value } = change;
+      if (value === undefined) this.#values.delete(path);
+      else this.#values.set(path, value);
+      if (this.#sessionOnly(path, remembered)) continue;
+      shared.push(change);
       if (value === undefined) {
-        this.#values.delete(path);
         this.#records.delete(path);
         if (local) {
           this.#pendingWrites.delete(path);
           this.#pendingDeletes.add(path);
         }
       } else {
-        this.#values.set(path, value);
         this.#records.set(path, value);
         if (local) {
           this.#pendingDeletes.delete(path);
@@ -328,24 +387,50 @@ export class SettingsStore {
         }
       }
     }
-    if (local) {
+    const changed = applied.map(({ path }) => path);
+    /** The toolbar state this tab starts to share when remembering is turned on here. */
+    const adopted: Change[] = [];
+    const remembers = this.#remembersTools();
+    if (remembered && !remembers) {
+      this.#forgetStoredTools(local);
+    } else if (!remembered && remembers) {
+      // Remembering starts with the toolbar of the tab that turned it on. The other tabs give up
+      // theirs, and take that tab's from the message that follows the switch.
+      for (const [path, value] of [...this.#values]) {
+        if (!path.startsWith(LIVE_TOOLS_PREFIX)) continue;
+        if (local) {
+          this.#records.set(path, value);
+          this.#pendingDeletes.delete(path);
+          this.#pendingWrites.set(path, value);
+          adopted.push({ path, value });
+        } else {
+          this.#values.delete(path);
+          changed.push(path);
+        }
+      }
+    }
+    if (local && shared.length > 0) {
       if (this.#mirror) {
-        for (const { path, value } of applied) {
+        for (const { path, value } of shared) {
           if (this.#definition(path).mirrored) writeMirror(path, value, this.#mirror);
         }
       }
       this.#schedule();
-      this.#channel?.post({
-        type: "settings-changed",
-        changes: applied.map(
-          ({ path, value }): SettingChangeRecord => ({ path, value: value ?? null }),
-        ),
-      });
+      this.#post(shared);
+      // A message of its own: the other tabs must see the switch before they accept toolbar state.
+      this.#post(adopted);
     }
-    this.#emit(
-      applied.map(({ path }) => path),
-      local ? "local" : "remote",
-    );
+    this.#emit(changed, local ? "local" : "remote");
+  }
+
+  #post(changes: readonly Change[]): void {
+    if (changes.length === 0) return;
+    this.#channel?.post({
+      type: "settings-changed",
+      changes: changes.map(
+        ({ path, value }): SettingChangeRecord => ({ path, value: value ?? null }),
+      ),
+    });
   }
 
   #emit(paths: readonly string[], source: SettingChange["source"]): void {

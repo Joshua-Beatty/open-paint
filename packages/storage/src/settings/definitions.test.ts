@@ -67,6 +67,7 @@ const FIXED_KEYS = [
   "app.lastRunVersion",
   "app.firstRunCompleted",
   "app.sessionRecovery",
+  "app.rememberToolSettings",
   "canvas.checkerboardBrightness",
   "canvas.customBorderColor",
   "canvas.customBorderColorEnabled",

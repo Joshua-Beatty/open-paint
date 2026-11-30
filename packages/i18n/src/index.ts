@@ -1327,6 +1327,9 @@ export const enUS = {
   "settings.field.qualityGpu": "Default Quality Level (GPU)",
   "settings.note.quality":
     "Some effects have a Quality setting. Lower values draw faster, but higher values look much better. High values are only recommended on fast devices.",
+  "settings.field.rememberTools": "Remember tool options, colors and the active tool",
+  "settings.note.rememberTools":
+    "When this is off, OpenPaint starts every time with the default tool and the defaults chosen below. Turn it on to continue with the tool, options and colors that were last used.",
   "settings.field.defaultTool": "Default tool:",
   "settings.tools.intro":
     "You may choose the tool that is active when starting OpenPaint, and what the defaults should be for the toolbar items.",

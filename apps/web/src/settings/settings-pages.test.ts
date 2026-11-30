@@ -8,6 +8,7 @@ import {
   DEFAULT_TOOL_BLOCK,
   PEN_BLOCK,
   QUALITY_BLOCK,
+  REMEMBER_TOOLS_BLOCK,
   SETTINGS_SECTIONS,
   TOOL_IDS,
   TOOL_ROWS,
@@ -29,6 +30,7 @@ function allBlocks(): [string, FormBlock][] {
     ["ui", UI_BLOCK],
     ["canvas", CANVAS_BLOCK],
     ["default tool", DEFAULT_TOOL_BLOCK],
+    ["remember tools", REMEMBER_TOOLS_BLOCK],
     ["pen", PEN_BLOCK],
     ["backend", backendBlock(true)],
     ["quality", QUALITY_BLOCK],
@@ -71,6 +73,16 @@ describe("settings pages", () => {
     );
     expect(field?.control?.footnote).toBe("settings.note.sessionRecovery");
     expect(findDefinition("app.sessionRecovery")?.defaultValue).toBe(false);
+  });
+
+  it("offers remembering the toolbar on the Tools page, off by default (owner request)", () => {
+    const [field] = REMEMBER_TOOLS_BLOCK.fields;
+    expect(field?.path).toBe("app.rememberToolSettings");
+    expect(enUS[field?.label ?? "settings.field.animations"]).toBe(
+      "Remember tool options, colors and the active tool",
+    );
+    expect(field?.control?.footnote).toBe("settings.note.rememberTools");
+    expect(findDefinition("app.rememberToolSettings")?.defaultValue).toBe(false);
   });
 
   it("builds a valid schema for every block", () => {

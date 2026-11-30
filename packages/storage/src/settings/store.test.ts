@@ -219,13 +219,13 @@ describe("SettingsStore storage (SET-STO-01)", () => {
   it("batches writes and flushes them once", async () => {
     const backend = new CountingBackend();
     const store = await open({ backend, flushDelayMs: 5 });
-    store.set("tools.brush.size", 4);
-    store.set("tools.brush.size", 5);
+    store.set("toolDefaults.brush.size", 4);
+    store.set("toolDefaults.brush.size", 5);
     store.set("ui.animations", false);
     await wait(40);
     expect(backend.commits).toBe(1);
     const records = await backend.readAll();
-    expect(records.get("tools.brush.size")).toBe(5);
+    expect(records.get("toolDefaults.brush.size")).toBe(5);
     expect(records.get("ui.animations")).toBe(false);
   });
 
@@ -346,6 +346,140 @@ describe("SettingsStore storage (SET-STO-01)", () => {
     const backend = new MemorySettingsBackend();
     await open({ backend }).then((store) => store.flush());
     expect((await backend.readAll()).get(SCHEMA_VERSION_KEY)).toBe(SETTINGS_SCHEMA_VERSION);
+  });
+});
+
+describe("SettingsStore toolbar state between sessions", () => {
+  const REMEMBER = "app.rememberToolSettings";
+
+  it("does not remember the toolbar by default", async () => {
+    const backend = new MemorySettingsBackend();
+    const first = await open({ backend });
+    expect(first.get(REMEMBER)).toBe(false);
+    first.set("tools.brush.size", 40);
+    first.set("tools.activeTool", "pencil");
+    first.set("tools.primaryColor", { r: 9, g: 8, b: 7, a: 255 });
+    expect(first.get("tools.brush.size")).toBe(40);
+    await first.flush();
+    const records = await backend.readAll();
+    expect([...records.keys()].filter((key) => key.startsWith("tools."))).toEqual([]);
+
+    const second = await open({ backend });
+    expect(second.get("tools.brush.size")).toBe(2);
+    expect(second.get("tools.activeTool")).toBe("paintbrush");
+    expect(second.get("tools.primaryColor")).toEqual({ r: 0, g: 0, b: 0, a: 255 });
+  });
+
+  it("starts each session from the tool defaults", async () => {
+    const backend = new MemorySettingsBackend();
+    const first = await open({ backend });
+    first.set("toolDefaults.brush.size", 25);
+    first.set("toolDefaults.activeTool", "eraser");
+    // A default changed during a session applies from the next one.
+    expect(first.get("tools.brush.size")).toBe(2);
+    first.set("tools.brush.size", 300);
+    await first.flush();
+
+    const second = await open({ backend });
+    expect(second.get("tools.brush.size")).toBe(25);
+    expect(second.get("tools.activeTool")).toBe("eraser");
+    expect(second.get("tools.brush.hardness")).toBe(0.75);
+    second.reset("tools.brush.size");
+    expect(second.get("tools.brush.size")).toBe(2);
+  });
+
+  it("drops toolbar state an earlier session stored", async () => {
+    const backend = new MemorySettingsBackend();
+    await backend.commit(
+      new Map<string, unknown>([
+        [SCHEMA_VERSION_KEY, SETTINGS_SCHEMA_VERSION],
+        ["tools.brush.size", 77],
+        ["tools.activeTool", "pencil"],
+      ]),
+      new Set(),
+    );
+    const store = await open({ backend });
+    expect(store.get("tools.brush.size")).toBe(2);
+    expect(store.get("tools.activeTool")).toBe("paintbrush");
+    await store.flush();
+    const records = await backend.readAll();
+    expect(records.has("tools.brush.size")).toBe(false);
+    expect(records.has("tools.activeTool")).toBe(false);
+  });
+
+  it("remembers the toolbar when the setting is on, starting with the toolbar as it is", async () => {
+    const backend = new MemorySettingsBackend();
+    const first = await open({ backend });
+    first.set("toolDefaults.brush.size", 25);
+    first.set("tools.brush.size", 40);
+    first.set(REMEMBER, true);
+    expect(first.get("tools.brush.size")).toBe(40);
+    first.set("tools.activeTool", "pencil");
+    await first.flush();
+
+    const second = await open({ backend });
+    expect(second.get("tools.brush.size")).toBe(40);
+    expect(second.get("tools.activeTool")).toBe("pencil");
+  });
+
+  it("forgets the stored toolbar when the setting is turned off, and keeps it for the session", async () => {
+    const backend = new MemorySettingsBackend();
+    const first = await open({ backend });
+    first.set(REMEMBER, true);
+    first.set("tools.brush.size", 40);
+    await first.flush();
+    expect((await backend.readAll()).get("tools.brush.size")).toBe(40);
+
+    first.set(REMEMBER, false);
+    expect(first.get("tools.brush.size")).toBe(40);
+    first.set("tools.brush.size", 41);
+    await first.flush();
+    expect((await backend.readAll()).has("tools.brush.size")).toBe(false);
+
+    const second = await open({ backend });
+    expect(second.get("tools.brush.size")).toBe(2);
+  });
+
+  it("resetAll resets a toolbar that is not remembered", async () => {
+    const store = await open();
+    const seen: string[] = [];
+    store.set("tools.brush.size", 40);
+    store.onChange((change) => seen.push(change.path));
+    store.resetAll();
+    expect(store.get("tools.brush.size")).toBe(2);
+    expect(seen).toContain("tools.brush.size");
+  });
+
+  it("gives each tab its own toolbar unless the toolbar is remembered", async () => {
+    const bus = new ChannelBus();
+    const a = await open({ channel: bus.connect() });
+    const b = await open({ channel: bus.connect() });
+    a.set("tools.brush.size", 40);
+    b.set("tools.brush.hardness", 0.5);
+    a.set("toolDefaults.brush.size", 9);
+    await wait(5);
+    expect(b.get("tools.brush.size")).toBe(2);
+    expect(a.get("tools.brush.hardness")).toBe(0.75);
+    expect(b.get("toolDefaults.brush.size")).toBe(9);
+
+    // Turning it on shares the toolbar of the tab that did, from then on.
+    const seen: string[] = [];
+    b.onChange((change) => seen.push(change.path));
+    a.set(REMEMBER, true);
+    await wait(5);
+    expect(b.get(REMEMBER)).toBe(true);
+    expect(b.get("tools.brush.size")).toBe(40);
+    expect(b.get("tools.brush.hardness")).toBe(0.75);
+    expect(seen).toContain("tools.brush.hardness");
+    b.set("tools.brush.size", 50);
+    await wait(5);
+    expect(a.get("tools.brush.size")).toBe(50);
+
+    b.set(REMEMBER, false);
+    await wait(5);
+    a.set("tools.brush.size", 60);
+    await wait(5);
+    expect(b.get("tools.brush.size")).toBe(50);
   });
 });
 

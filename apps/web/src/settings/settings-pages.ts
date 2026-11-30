@@ -1,6 +1,7 @@
 import { HATCH_PATTERNS } from "@openpaint/document";
 import type { MessageId } from "@openpaint/i18n";
 import type { ChoiceOption, ControlOptions } from "@openpaint/properties";
+import { REMEMBER_TOOLS_PATH } from "@openpaint/storage";
 import { TOOL_ROSTER } from "../tools/tool-roster";
 import { type FieldSpec, type FormBlock, keyOfPath, settingsOptionLabel } from "./settings-schema";
 import { BRUSH_SIZE_PRESETS, CORNER_SIZE_PRESETS } from "./size-presets";
@@ -107,6 +108,18 @@ export const CANVAS_BLOCK: FormBlock = {
       source: keyOfPath("canvas.customBorderColorEnabled"),
       inverted: true,
     },
+  ],
+};
+
+/**
+ * The switch at the top of the Tools page (owner request): whether the toolbar is kept between
+ * sessions. Off by default, so each session starts from the defaults on this page.
+ */
+export const REMEMBER_TOOLS_BLOCK: FormBlock = {
+  fields: [
+    field(REMEMBER_TOOLS_PATH, "settings.field.rememberTools", {
+      control: { footnote: "settings.note.rememberTools" },
+    }),
   ],
 };
 

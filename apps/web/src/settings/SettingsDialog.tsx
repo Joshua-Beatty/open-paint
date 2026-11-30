@@ -19,6 +19,7 @@ import {
   DEFAULT_TOOL_BLOCK,
   PEN_BLOCK,
   QUALITY_BLOCK,
+  REMEMBER_TOOLS_BLOCK,
   SECTION_LABELS,
   SETTINGS_SECTIONS,
   type SettingsSection,
@@ -232,6 +233,11 @@ function ToolsPage({ settings, gpuPerformanceClass }: PageProps) {
   const t = useTranslation();
   return (
     <>
+      <SettingsForm
+        block={REMEMBER_TOOLS_BLOCK}
+        settings={settings}
+        gpuPerformanceClass={gpuPerformanceClass}
+      />
       <p>{t("settings.tools.intro")}</p>
       <SettingsForm
         block={DEFAULT_TOOL_BLOCK}

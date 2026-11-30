@@ -160,6 +160,18 @@ const BLACK_COLOUR: SettingColor = { r: 0, g: 0, b: 0, a: 255 };
 const WHITE_COLOUR: SettingColor = { r: 255, g: 255, b: 255, a: 255 };
 const BORDER_GRAY: SettingColor = { r: 128, g: 128, b: 128, a: 255 };
 
+/**
+ * Whether the live toolbar state (`tools.*`: the tool options, the colors and the active tool) is
+ * kept between sessions. Off by default: each session then starts from the tool defaults.
+ */
+export const REMEMBER_TOOLS_PATH = "app.rememberToolSettings";
+
+/** The tree of the live toolbar state. */
+export const LIVE_TOOLS_PREFIX = "tools.";
+
+/** The tree of the tool defaults (SET-DLG-05). It has the same shape as the live tree. */
+export const TOOL_DEFAULTS_PREFIX = "toolDefaults.";
+
 /** Tool settings with paths relative to the tree. Each row exists under `tools` and `toolDefaults`. */
 const TOOL_ROWS: readonly SettingDefinition[] = [
   text("activeTool", "paintbrush"),
@@ -242,6 +254,7 @@ const FIXED_DEFINITIONS: readonly SettingDefinition[] = [
   text("app.lastRunVersion", ""),
   flag("app.firstRunCompleted", false),
   flag("app.sessionRecovery", false),
+  flag(REMEMBER_TOOLS_PATH, false),
 
   real("canvas.checkerboardBrightness", 0.75, 0.25, 1),
   colour("canvas.customBorderColor", BORDER_GRAY),
