@@ -2899,3 +2899,8 @@ Short entries appended after each change (newest at the bottom). Record what was
 - Alpha to Gray: unchanged by default (R = G = B = alpha, alpha 255); "Invert" writes 255 - alpha.
 - Gray to Alpha changed: the pixel's own color and alpha are dropped. Result "Black" (default) is black with alpha = 255 - luma; "White" is white with alpha = luma. Luma is the app's 8-bit (19595 R + 38470 G + 7471 B) >> 16. So Gray to Alpha no longer undoes Alpha to Gray by default; the White result gives the alpha back on white.
 - Ops 13-16 of the shared adjustment shader; the two effects moved to `alpha-gray.ts`. They don't preview as a live filter.
+
+## Color wheel on black and dark colors
+- The Colors panel's editor and the color control of effect dialogs keep the HSV value last set beside the color instead of reading it back from the 8-bit color on every change. Black has no hue or saturation, a gray no hue, and a dark color only a few of each, so at value 0 the nub sat stuck in the center and at low values it moved in jumps; the H and S sliders did the same. The nub now follows the pointer at any value, and the hue and saturation chosen on black come back when the value is raised. A color set another way (RGB, hex, palette, swap) is read afresh, keeping the hue of a gray and the hue and saturation of black. Primary and secondary each keep their own wheel position.
+- Both wheels' nubs were drawn 2 px right of and below the picked point (the margin didn't count the border); they are centered on it now.
+- Not from this change: `engine.spec.ts` "switching the backend in Settings" failed once in a full run and passes alone, with and without it.
