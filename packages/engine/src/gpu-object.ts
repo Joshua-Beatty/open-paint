@@ -8,9 +8,17 @@ import {
   DROP_SHADOW_WGSL,
   type DropShadowParams,
   type DropShadowPlan,
+  FEATHER_OBJECT_PARAMS_BYTES,
+  FEATHER_OBJECT_WGSL,
+  type FeatherObjectParams,
   FLIP_OBJECT_PARAMS_BYTES,
   FLIP_OBJECT_WGSL,
   type FlipObjectParams,
+  featherObjectWeights,
+  OUTLINE_OBJECT_PARAMS_BYTES,
+  OUTLINE_OBJECT_WGSL,
+  type OutlineObjectParams,
+  outlineObjectReach,
   planAlignObject,
   planDropShadow,
 } from "@openpaint/effects";
@@ -100,6 +108,189 @@ export class GpuDropShadow {
     const bytes = await readBack(device, encoder, output, pixels * RGBA8_BYTES_PER_PIXEL);
     for (const buffer of buffers) buffer.destroy();
     return new Surface(width, height, bytes);
+  }
+}
+
+/** The storage resources a plane shader's stages bind, by name. */
+type PlaneSlot = "src" | "plane_a" | "plane_b" | "weights" | "dst";
+
+/**
+ * Runs the stages of a shader that works through two `f32` planes the size of the image, in one
+ * compute pass, and reads the packed RGBA8 output back. `slots` gives the `@binding(n)` of each
+ * resource, and each stage lists its entry point and the resources it binds (binding 0 is always
+ * the `Params` uniform). `weights`, when given, fills the `weights` resource.
+ */
+async function runPlaneStages<Entry extends string>(
+  device: GPUDevice,
+  pipelines: Readonly<Record<Entry, GPUComputePipeline>>,
+  input: Surface,
+  uniformBytes: ArrayBuffer,
+  slots: Readonly<Partial<Record<PlaneSlot, number>>>,
+  stages: readonly (readonly [Entry, readonly PlaneSlot[]])[],
+  weights?: Float32Array,
+): Promise<Surface> {
+  const { width, height } = input;
+  const pixels = width * height;
+  const buffers: GPUBuffer[] = [];
+  const create = (label: string, size: number, usage: number) => {
+    const buffer = device.createBuffer({ label, size, usage });
+    buffers.push(buffer);
+    return buffer;
+  };
+  const resources: Partial<Record<PlaneSlot, GPUBuffer>> = {
+    src: create(
+      "input",
+      pixels * RGBA8_BYTES_PER_PIXEL,
+      BufferUsage.STORAGE | BufferUsage.COPY_DST,
+    ),
+    plane_a: create("plane A", pixels * PLANE_BYTES_PER_PIXEL, BufferUsage.STORAGE),
+    plane_b: create("plane B", pixels * PLANE_BYTES_PER_PIXEL, BufferUsage.STORAGE),
+    dst: create(
+      "output",
+      pixels * RGBA8_BYTES_PER_PIXEL,
+      BufferUsage.STORAGE | BufferUsage.COPY_SRC,
+    ),
+  };
+  if (weights !== undefined) {
+    resources.weights = create(
+      "weights",
+      weights.byteLength,
+      BufferUsage.STORAGE | BufferUsage.COPY_DST,
+    );
+    device.queue.writeBuffer(resources.weights, 0, weights);
+  }
+  const uniform = create(
+    "params",
+    uniformBytes.byteLength,
+    BufferUsage.UNIFORM | BufferUsage.COPY_DST,
+  );
+  device.queue.writeBuffer(resources.src as GPUBuffer, 0, input.data);
+  device.queue.writeBuffer(uniform, 0, uniformBytes);
+
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  for (const [entry, bound] of stages) {
+    const pipeline = pipelines[entry];
+    const entries: GPUBindGroupEntry[] = [{ binding: 0, resource: { buffer: uniform } }];
+    for (const slot of bound) {
+      const buffer = resources[slot];
+      const binding = slots[slot];
+      if (buffer === undefined || binding === undefined) {
+        throw new Error(`The plane shader has no "${slot}" resource.`);
+      }
+      entries.push({ binding, resource: { buffer } });
+    }
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries }),
+    );
+    pass.dispatchWorkgroups(Math.ceil(width / WORKGROUP_SIZE), Math.ceil(height / WORKGROUP_SIZE));
+  }
+  pass.end();
+  const bytes = await readBack(
+    device,
+    encoder,
+    resources.dst as GPUBuffer,
+    pixels * RGBA8_BYTES_PER_PIXEL,
+  );
+  for (const buffer of buffers) buffer.destroy();
+  return new Surface(width, height, bytes);
+}
+
+const OUTLINE_OBJECT_ENTRIES = ["seed_columns", "min_rows", "composite"] as const;
+const OUTLINE_OBJECT_SLOTS = { src: 1, plane_a: 2, plane_b: 3, dst: 4 } as const;
+
+/**
+ * Outline Object on WebGPU. Three stages run in one compute pass: the two passes of the distance
+ * transform to the object's edge, then the line and the object over it. The stages mirror
+ * `object_edge::outline_object_rgba8`, with the search reach from the Rust plan.
+ */
+export class GpuOutlineObject {
+  readonly #device: GPUDevice;
+  readonly #pipelines: Readonly<
+    Record<(typeof OUTLINE_OBJECT_ENTRIES)[number], GPUComputePipeline>
+  >;
+
+  constructor(device: GPUDevice) {
+    this.#device = device;
+    this.#pipelines = entryPipelines(
+      device,
+      "outline object",
+      OUTLINE_OBJECT_WGSL,
+      OUTLINE_OBJECT_ENTRIES,
+    );
+  }
+
+  /** Returns `input` with its object outlined, as a new surface with straight alpha. */
+  async run(input: Surface, params: OutlineObjectParams): Promise<Surface> {
+    const { width, height } = input;
+    if (width === 0 || height === 0) return new Surface(width, height);
+    const view = new DataView(new ArrayBuffer(OUTLINE_OBJECT_PARAMS_BYTES));
+    view.setUint32(0, width, true);
+    view.setUint32(4, height, true);
+    view.setInt32(8, outlineObjectReach(params), true);
+    view.setUint32(12, params.onlyOutline ? 1 : 0, true);
+    view.setFloat32(16, params.width, true);
+    view.setFloat32(20, params.softness, true);
+    view.setFloat32(24, params.color.r, true);
+    view.setFloat32(28, params.color.g, true);
+    view.setFloat32(32, params.color.b, true);
+    view.setFloat32(36, params.color.a, true);
+    return runPlaneStages(this.#device, this.#pipelines, input, view.buffer, OUTLINE_OBJECT_SLOTS, [
+      ["seed_columns", ["src", "plane_a"]],
+      ["min_rows", ["plane_a", "plane_b"]],
+      ["composite", ["src", "plane_b", "dst"]],
+    ]);
+  }
+}
+
+const FEATHER_OBJECT_ENTRIES = ["blur_h", "blur_v", "fade"] as const;
+const FEATHER_OBJECT_SLOTS = { src: 1, plane_a: 2, plane_b: 3, weights: 4, dst: 5 } as const;
+
+/**
+ * Feather Object on WebGPU. Three stages run in one compute pass: the blur of the object's mask in
+ * two separable passes, then the fade of the alpha. The stages mirror
+ * `object_edge::feather_object_rgba8`, and the Rust plan supplies the kernel.
+ */
+export class GpuFeatherObject {
+  readonly #device: GPUDevice;
+  readonly #pipelines: Readonly<
+    Record<(typeof FEATHER_OBJECT_ENTRIES)[number], GPUComputePipeline>
+  >;
+
+  constructor(device: GPUDevice) {
+    this.#device = device;
+    this.#pipelines = entryPipelines(
+      device,
+      "feather object",
+      FEATHER_OBJECT_WGSL,
+      FEATHER_OBJECT_ENTRIES,
+    );
+  }
+
+  /** Returns `input` with its object's edge faded, as a new surface with straight alpha. */
+  async run(input: Surface, params: FeatherObjectParams): Promise<Surface> {
+    const { width, height } = input;
+    if (width === 0 || height === 0) return new Surface(width, height);
+    const weights = featherObjectWeights(params);
+    const view = new DataView(new ArrayBuffer(FEATHER_OBJECT_PARAMS_BYTES));
+    view.setUint32(0, width, true);
+    view.setUint32(4, height, true);
+    view.setInt32(8, (weights.length - 1) / 2, true);
+    return runPlaneStages(
+      this.#device,
+      this.#pipelines,
+      input,
+      view.buffer,
+      FEATHER_OBJECT_SLOTS,
+      [
+        ["blur_h", ["src", "plane_a", "weights"]],
+        ["blur_v", ["plane_a", "plane_b", "weights"]],
+        ["fade", ["src", "plane_b", "dst"]],
+      ],
+      weights,
+    );
   }
 }
 

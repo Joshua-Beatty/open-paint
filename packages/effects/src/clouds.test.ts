@@ -132,7 +132,7 @@ describe("Clouds descriptor and schema (FX-RENDER-CLOUDS-01)", () => {
 
   it("is registered as a built-in effect after the existing ones", () => {
     const bindings = builtinEffectBindings(1);
-    expect(bindings.at(-14)?.descriptor.id).toBe(CLOUDS_ID);
+    expect(bindings.at(-16)?.descriptor.id).toBe(CLOUDS_ID);
   });
 });
 

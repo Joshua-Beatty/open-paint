@@ -7,10 +7,13 @@ import {
   alignObjectCpu,
   type DropShadowParams,
   dropShadowCpu,
+  featherObjectCpu,
+  type OutlineObjectParams,
+  outlineObjectCpu,
 } from "@openpaint/effects";
 import { beforeAll, describe, expect, it } from "vitest";
 import { initCpu } from "./cpu";
-import { GpuAlignObject, GpuDropShadow } from "./gpu-object";
+import { GpuAlignObject, GpuDropShadow, GpuFeatherObject, GpuOutlineObject } from "./gpu-object";
 
 /** Skips every test in this file when the runtime has no WebGPU adapter (e.g. plain Node). */
 async function requestTestDevice(): Promise<GPUDevice | undefined> {
@@ -68,6 +71,39 @@ describe.runIf(device !== undefined)("Drop Shadow on WebGPU", () => {
     const expected = dropShadowCpu(input, params);
     expect(maxDifference(actual.data, expected.data)).toBeLessThanOrEqual(1);
   });
+});
+
+const OUTLINES: readonly OutlineObjectParams[] = [
+  { width: 3, softness: 0, color: { r: 0, g: 0, b: 0, a: 1 }, onlyOutline: false },
+  { width: 6.5, softness: 0.7, color: { r: 0.2, g: 0.4, b: 1, a: 0.8 }, onlyOutline: false },
+  { width: 1.5, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
+  { width: 30, softness: 1, color: { r: 1, g: 1, b: 1, a: 1 }, onlyOutline: false },
+];
+
+describe.runIf(device !== undefined)("Outline Object and Feather Object on WebGPU", () => {
+  beforeAll(async () => {
+    const wasmPath = createRequire(import.meta.url).resolve("@openpaint/cpu/opaint_cpu_bg.wasm");
+    await initCpu(await readFile(wasmPath));
+  });
+
+  it.each(OUTLINES)("outlines within 1 of the Rust reference for %o", async (params) => {
+    for (const input of [sample(47), objectImage()]) {
+      const actual = await new GpuOutlineObject(device as GPUDevice).run(input, params);
+      const expected = outlineObjectCpu(input, params);
+      expect(maxDifference(actual.data, expected.data)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it.each([0, 1.5, 4, 12])(
+    "feathers within 1 of the Rust reference at radius %d",
+    async (radius) => {
+      for (const input of [sample(47), objectImage()]) {
+        const actual = await new GpuFeatherObject(device as GPUDevice).run(input, { radius });
+        const expected = featherObjectCpu(input, { radius });
+        expect(maxDifference(actual.data, expected.data)).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 });
 
 /** A transparent image with a small object of varied colors and alphas, faint pixels included. */

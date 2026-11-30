@@ -21,6 +21,7 @@ import { dropShadowBinding } from "./drop-shadow";
 import { edgeDetectBinding } from "./edge-detect";
 import { embossBinding } from "./emboss";
 import { exposureBinding } from "./exposure";
+import { featherObjectBinding } from "./feather-object";
 import { flipHorizontalBinding, flipVerticalBinding } from "./flip-object";
 import { fragmentBlurBinding } from "./fragment-blur";
 import type { EffectBinding } from "./framework/binding";
@@ -38,6 +39,7 @@ import { morphologyBinding } from "./morphology";
 import { motionBlurBinding } from "./motion-blur";
 import { oilPaintingBinding } from "./oil-painting";
 import { outlineBinding } from "./outline";
+import { outlineObjectBinding } from "./outline-object";
 import { pencilSketchBinding } from "./pencil-sketch";
 import { pixelateBinding } from "./pixelate";
 import { polarInversionBinding } from "./polar";
@@ -315,6 +317,17 @@ export {
   exposureSchema,
 } from "./exposure";
 export {
+  FEATHER_OBJECT_ID,
+  type FeatherObjectParams,
+  featherObjectBinding,
+  featherObjectCpu,
+  featherObjectDescriptor,
+  featherObjectParams,
+  featherObjectSchema,
+  featherObjectWeights,
+} from "./feather-object";
+export { FEATHER_OBJECT_PARAMS_BYTES, FEATHER_OBJECT_WGSL } from "./feather-object-wgsl";
+export {
   FLIP_HORIZONTAL_ID,
   FLIP_VERTICAL_ID,
   type FlipObjectParams,
@@ -565,6 +578,17 @@ export {
   outlineSchema,
   planOutline,
 } from "./outline";
+export {
+  OUTLINE_OBJECT_ID,
+  type OutlineObjectParams,
+  outlineObjectBinding,
+  outlineObjectCpu,
+  outlineObjectDescriptor,
+  outlineObjectParams,
+  outlineObjectReach,
+  outlineObjectSchema,
+} from "./outline-object";
+export { OUTLINE_OBJECT_PARAMS_BYTES, OUTLINE_OBJECT_WGSL } from "./outline-object-wgsl";
 export { OUTLINE_PARAMS_BYTES, OUTLINE_WGSL } from "./outline-wgsl";
 export {
   PENCIL_SKETCH_ID,
@@ -914,6 +938,8 @@ export function builtinEffectBindings(
     alignObjectBinding(),
     flipHorizontalBinding(),
     flipVerticalBinding(),
+    outlineObjectBinding(),
+    featherObjectBinding(),
     quantizeBinding(),
     rotateZoomBinding(defaultQuality),
   ];

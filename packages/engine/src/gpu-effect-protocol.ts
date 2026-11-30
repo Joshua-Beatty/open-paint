@@ -67,6 +67,8 @@ export const GPU_EFFECT_IDS: ReadonlySet<string> = new Set([
   "align-object",
   "flip-horizontal",
   "flip-vertical",
+  "outline-object",
+  "feather-object",
   "red-eye",
 ]);
 

@@ -33,6 +33,7 @@ pub mod morphology;
 pub mod neighborhood_blur;
 pub mod noise;
 pub mod object;
+pub mod object_edge;
 pub mod pencil;
 pub mod photo;
 pub mod pixelate;
@@ -1076,6 +1077,62 @@ pub fn drop_shadow_rgba8(
         only_shadow,
     )
     .map_err(|message| JsError::new(&message))
+}
+
+/// How far Outline Object searches around a pixel for `width` (see
+/// `object_edge::outline_object_reach`).
+#[wasm_bindgen]
+pub fn outline_object_reach(width: f32) -> Result<u32, JsError> {
+    object_edge::outline_object_reach(width)
+        .map(|reach| reach as u32)
+        .map_err(|message| JsError::new(&message))
+}
+
+/// Outline Object of a straight-alpha RGBA8 image, with the line color as straight `r`, `g`, `b`
+/// and `a` on 0..=1 (see `object_edge::outline_object_rgba8`).
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn outline_object_rgba8(
+    src: &[u8],
+    width: u32,
+    height: u32,
+    line_width: f32,
+    softness: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    a: f32,
+    only_outline: bool,
+) -> Result<Vec<u8>, JsError> {
+    object_edge::outline_object_rgba8(
+        src,
+        width as usize,
+        height as usize,
+        line_width,
+        softness,
+        [r, g, b, a],
+        only_outline,
+    )
+    .map_err(|message| JsError::new(&message))
+}
+
+/// The Gaussian weights of Feather Object's blur for `radius` (see
+/// `object_edge::feather_object_weights`).
+#[wasm_bindgen]
+pub fn feather_object_weights(radius: f32) -> Result<Vec<f32>, JsError> {
+    object_edge::feather_object_weights(radius).map_err(|message| JsError::new(&message))
+}
+
+/// Feather Object of a straight-alpha RGBA8 image (see `object_edge::feather_object_rgba8`).
+#[wasm_bindgen]
+pub fn feather_object_rgba8(
+    src: &[u8],
+    width: u32,
+    height: u32,
+    radius: f32,
+) -> Result<Vec<u8>, JsError> {
+    object_edge::feather_object_rgba8(src, width as usize, height as usize, radius)
+        .map_err(|message| JsError::new(&message))
 }
 
 /// Align Object's object box over a straight-alpha RGBA8 image as `[x1, y1, x2, y2]`, or an empty

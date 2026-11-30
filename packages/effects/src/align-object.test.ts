@@ -145,8 +145,8 @@ describe("Align Object descriptor and schema (FX-OBJ-ALIGN-01, FX-OBJ-ALIGN-02)"
     registerBuiltinEffects(registry, 1);
     expect(registry.get(ALIGN_OBJECT_ID)).toEqual(alignObjectDescriptor());
     const ids = builtinEffectBindings(2).map((binding) => binding.descriptor.id);
-    expect(ids.at(-5)).toBe(ALIGN_OBJECT_ID);
-    expect(ids.at(-6)).toBe("drop-shadow");
+    expect(ids.at(-7)).toBe(ALIGN_OBJECT_ID);
+    expect(ids.at(-8)).toBe("drop-shadow");
   });
 });
 

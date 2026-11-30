@@ -948,7 +948,7 @@ mod tests {
     fn gray_to_alpha_restores_the_alpha_alpha_to_gray_showed() {
         let src: Vec<u8> = (0..=255u8).flat_map(|a| [a / 2, 255 - a, 9, a]).collect();
         let back = gray_to_alpha(&alpha_to_gray(&src).unwrap()).unwrap();
-        for (out, px) in back.chunks_exact(4).zip(src.chunks_exact(4)) {
+        for (out, px) in back.as_chunks::<4>().0.iter().zip(src.as_chunks::<4>().0) {
             assert_eq!(out[3], px[3]);
         }
         assert!(alpha_to_gray(&[1, 2, 3]).is_err());

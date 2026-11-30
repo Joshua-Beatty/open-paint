@@ -106,7 +106,13 @@ export {
   NEIGHBORHOOD_TILE_PIXELS,
 } from "./gpu-neighborhood-blur";
 export { GpuAddNoise, GpuReduceNoise } from "./gpu-noise";
-export { GpuAlignObject, GpuDropShadow, GpuFlipObject } from "./gpu-object";
+export {
+  GpuAlignObject,
+  GpuDropShadow,
+  GpuFeatherObject,
+  GpuFlipObject,
+  GpuOutlineObject,
+} from "./gpu-object";
 export {
   GpuGlow,
   GpuRotateZoom,

@@ -31,6 +31,8 @@ import {
   type EdgeDetectParams,
   EMBOSS_ID,
   type EmbossParams,
+  FEATHER_OBJECT_ID,
+  type FeatherObjectParams,
   FLIP_HORIZONTAL_ID,
   FLIP_VERTICAL_ID,
   type FlipObjectParams,
@@ -60,6 +62,8 @@ import {
   OIL_PAINTING_ID,
   type OilPaintingParams,
   OUTLINE_ID,
+  OUTLINE_OBJECT_ID,
+  type OutlineObjectParams,
   type OutlineParams,
   PENCIL_SKETCH_ID,
   type PencilSketchParams,
@@ -128,7 +132,13 @@ import { GpuGaussianBlur } from "./gpu-gaussian-blur";
 import { GpuMorphology } from "./gpu-morphology";
 import { GpuMedianBlur, GpuSketchBlur, GpuSurfaceBlur } from "./gpu-neighborhood-blur";
 import { GpuAddNoise, GpuReduceNoise } from "./gpu-noise";
-import { GpuAlignObject, GpuDropShadow, GpuFlipObject } from "./gpu-object";
+import {
+  GpuAlignObject,
+  GpuDropShadow,
+  GpuFeatherObject,
+  GpuFlipObject,
+  GpuOutlineObject,
+} from "./gpu-object";
 import {
   GpuGlow,
   GpuRotateZoom,
@@ -320,6 +330,8 @@ const FACTORIES: ReadonlyMap<string, Factory> = new Map<string, Factory>([
   ],
   [FLIP_HORIZONTAL_ID, flipRunner],
   [FLIP_VERTICAL_ID, flipRunner],
+  [OUTLINE_OBJECT_ID, direct<OutlineObjectParams>((device) => new GpuOutlineObject(device))],
+  [FEATHER_OBJECT_ID, direct<FeatherObjectParams>((device) => new GpuFeatherObject(device))],
 ]);
 
 /** The effect ids of the runner table, which `GPU_EFFECT_IDS` must list exactly. */

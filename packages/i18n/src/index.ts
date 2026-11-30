@@ -204,6 +204,11 @@ export const enUS = {
   "property.onlyDrawShadow": "Only draw shadow",
   "property.dropShadowNote":
     "This effect requires a layer with transparency. Make sure that the object you want a drop shadow for is on its own layer.",
+  "effect.outlineObject": "Outline Object",
+  "effect.featherObject": "Feather Object",
+  "property.onlyDrawOutline": "Only draw outline",
+  "property.objectEdgeNote":
+    "This effect requires a layer with transparency. Make sure that the object is on its own layer.",
   "effect.alignObject": "Align Object",
   "effect.alignObject.noObject":
     "There is no object in the canvas or selection. Nothing will be aligned.",

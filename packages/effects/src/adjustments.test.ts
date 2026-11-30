@@ -145,6 +145,8 @@ describe("adjustment descriptors (ADJ-MENU-02, ADJ-COMMON-01)", () => {
       "align-object",
       "flip-horizontal",
       "flip-vertical",
+      "outline-object",
+      "feather-object",
       "quantize",
       "rotate-zoom",
     ]);

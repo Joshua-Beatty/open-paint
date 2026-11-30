@@ -82,7 +82,7 @@ describe("Mandelbrot descriptor and schema (FX-RENDER-MANDEL-01)", () => {
 
   it("is registered as a built-in effect after Julia", () => {
     const bindings = builtinEffectBindings(1);
-    expect(bindings.at(-11)?.descriptor.id).toBe(MANDELBROT_ID);
+    expect(bindings.at(-13)?.descriptor.id).toBe(MANDELBROT_ID);
   });
 });
 

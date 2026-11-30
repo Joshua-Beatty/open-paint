@@ -106,7 +106,7 @@ describe("Turbulence descriptor and schema (FX-RENDER-TURB-01)", () => {
   });
 
   it("is registered before Rotate / Zoom, the last built-in effect", () => {
-    expect(builtinEffectBindings(1).at(-13)?.descriptor.id).toBe(TURBULENCE_ID);
+    expect(builtinEffectBindings(1).at(-15)?.descriptor.id).toBe(TURBULENCE_ID);
   });
 });
 

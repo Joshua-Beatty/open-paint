@@ -9,6 +9,7 @@ import {
   dropShadowCpu,
   edgeDetectCpu,
   embossCpu,
+  featherObjectCpu,
   fragmentBlurCpu,
   frostedGlassCpu,
   gaussianBlurCpu,
@@ -20,6 +21,7 @@ import {
   noiseCpu,
   oilPaintingCpu,
   outlineCpu,
+  outlineObjectCpu,
   pencilSketchCpu,
   pixelateCpu,
   radialBlurCpu,
@@ -55,6 +57,7 @@ import {
   DROP_SHADOW_CASES,
   EDGE_DETECT_CASES,
   EMBOSS_CASES,
+  FEATHER_OBJECT_CASES,
   FRAGMENT_CASES,
   FROST_CASES,
   GLOW_CASES,
@@ -68,6 +71,7 @@ import {
   NOISE_CASES,
   OIL_CASES,
   OUTLINE_CASES,
+  OUTLINE_OBJECT_CASES,
   PENCIL_CASES,
   PIXELATE_CASES,
   QUANTIZE_CASES,
@@ -500,7 +504,7 @@ describe.runIf(process.env.GOLDEN_UPDATE === "1")("update golden fixtures", () =
     }
   });
 
-  it("writes the Align Object references", async () => {
+  it("writes the Align Object, Outline Object and Feather Object references", async () => {
     const wasmPath = createRequire(import.meta.url).resolve("@openpaint/cpu/opaint_cpu_bg.wasm");
     await initCpu(await readFile(wasmPath));
 
@@ -510,6 +514,23 @@ describe.runIf(process.env.GOLDEN_UPDATE === "1")("update golden fixtures", () =
       const coverage = alignObjectCoverage(kase, source.width, source.height);
       const out = alignObjectCpu(input, kase.params, coverage);
       await writeReference(kase.expected, {
+        width: out.width,
+        height: out.height,
+        data: new Uint8Array(out.data),
+      });
+    }
+    const edged = [
+      ...OUTLINE_OBJECT_CASES.map((kase) => ({
+        expected: kase.expected,
+        out: outlineObjectCpu(input, kase.params),
+      })),
+      ...FEATHER_OBJECT_CASES.map((kase) => ({
+        expected: kase.expected,
+        out: featherObjectCpu(input, kase.params),
+      })),
+    ];
+    for (const { expected, out } of edged) {
+      await writeReference(expected, {
         width: out.width,
         height: out.height,
         data: new Uint8Array(out.data),

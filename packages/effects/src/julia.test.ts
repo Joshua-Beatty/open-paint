@@ -94,7 +94,7 @@ describe("Julia descriptor and schema (FX-RENDER-JULIA-01)", () => {
 
   it("is registered as a built-in effect after Turbulence", () => {
     const bindings = builtinEffectBindings(1);
-    expect(bindings.at(-12)?.descriptor.id).toBe(JULIA_ID);
+    expect(bindings.at(-14)?.descriptor.id).toBe(JULIA_ID);
   });
 });
 

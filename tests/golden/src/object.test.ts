@@ -2,7 +2,12 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { RgbaImage } from "@openpaint/codecs";
 import { Surface } from "@openpaint/document";
-import { alignObjectCpu, dropShadowCpu } from "@openpaint/effects";
+import {
+  alignObjectCpu,
+  dropShadowCpu,
+  featherObjectCpu,
+  outlineObjectCpu,
+} from "@openpaint/effects";
 import { initCpu } from "@openpaint/engine";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -11,6 +16,8 @@ import {
   alignObjectInput,
   BLUR_INPUT,
   DROP_SHADOW_CASES,
+  FEATHER_OBJECT_CASES,
+  OUTLINE_OBJECT_CASES,
 } from "./cases";
 import { CPU_TOLERANCE, diffImages } from "./compare";
 import { readReference, writeActual } from "./node-io";
@@ -42,6 +49,19 @@ describe("Object effects: Rust/WASM against the stored references", () => {
 
   it.each(DROP_SHADOW_CASES)("$id matches its reference exactly", async (kase) => {
     await check(kase.id, kase.expected, dropShadowCpu(input, kase.params));
+  });
+
+  const objectSurface = () => {
+    const source = alignObjectInput();
+    return new Surface(source.width, source.height, new Uint8ClampedArray(source.data));
+  };
+
+  it.each(OUTLINE_OBJECT_CASES)("$id matches its reference exactly", async (kase) => {
+    await check(kase.id, kase.expected, outlineObjectCpu(objectSurface(), kase.params));
+  });
+
+  it.each(FEATHER_OBJECT_CASES)("$id matches its reference exactly", async (kase) => {
+    await check(kase.id, kase.expected, featherObjectCpu(objectSurface(), kase.params));
   });
 
   it.each(ALIGN_OBJECT_CASES)("$id matches its reference exactly", async (kase) => {

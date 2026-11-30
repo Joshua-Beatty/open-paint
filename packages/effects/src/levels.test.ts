@@ -83,7 +83,7 @@ describe("Levels descriptor (ADJ-LEVELS-PARAMS, ADJ-MENU-03)", () => {
 
   it("comes after the other adjustments, just before Curves, so the other effects keep their places", () => {
     const bindings = builtinEffectBindings(2);
-    expect(bindings.at(-48)?.descriptor.id).toBe(LEVELS_ID);
+    expect(bindings.at(-50)?.descriptor.id).toBe(LEVELS_ID);
   });
 });
 

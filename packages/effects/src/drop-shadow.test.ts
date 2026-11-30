@@ -195,7 +195,7 @@ describe("Drop Shadow binding", () => {
 
   it("is registered among the built-in effects, after Outline", () => {
     const ids = builtinEffectBindings(2).map((binding) => binding.descriptor.id);
-    expect(ids.at(-6)).toBe(DROP_SHADOW_ID);
-    expect(ids.at(-7)).toBe("outline");
+    expect(ids.at(-8)).toBe(DROP_SHADOW_ID);
+    expect(ids.at(-9)).toBe("outline");
   });
 });

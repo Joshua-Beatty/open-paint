@@ -11,6 +11,7 @@ import type {
   DropShadowParams,
   EdgeDetectParams,
   EmbossParams,
+  FeatherObjectParams,
   FragmentBlurParams,
   FrostedGlassParams,
   GlowParams,
@@ -19,6 +20,7 @@ import type {
   MorphologyParams,
   MotionBlurParams,
   OilPaintingParams,
+  OutlineObjectParams,
   OutlineParams,
   PencilSketchParams,
   PixelateParams,
@@ -1343,6 +1345,58 @@ export const DROP_SHADOW_CASES: readonly DropShadowCase[] = DROP_SHADOW_SHAPES.m
   ...kase,
   expected: `fixtures/object/${kase.id}.png`,
 }));
+
+/** An Outline Object case on `alignObjectInput`, with references from Rust. */
+export interface OutlineObjectCase {
+  /** Unique, and the stem of the reference file. */
+  readonly id: string;
+  readonly params: OutlineObjectParams;
+  /** Reference PNG holding the expected output. */
+  readonly expected: string;
+}
+
+const OUTLINE_OBJECT_SHAPES: readonly Omit<OutlineObjectCase, "expected">[] = [
+  {
+    id: "outline-object-default",
+    params: { width: 3, softness: 0, color: { r: 0, g: 0, b: 0, a: 1 }, onlyOutline: false },
+  },
+  {
+    id: "outline-object-soft-tinted",
+    params: {
+      width: 6.5,
+      softness: 0.7,
+      color: { r: 0.2, g: 0.4, b: 1, a: 0.8 },
+      onlyOutline: false,
+    },
+  },
+  {
+    id: "outline-object-only-outline",
+    params: { width: 1.5, softness: 0, color: { r: 1, g: 0.5, b: 0, a: 1 }, onlyOutline: true },
+  },
+];
+
+export const OUTLINE_OBJECT_CASES: readonly OutlineObjectCase[] = OUTLINE_OBJECT_SHAPES.map(
+  (kase) => ({ ...kase, expected: `fixtures/object/${kase.id}.png` }),
+);
+
+/** A Feather Object case on `alignObjectInput`, with references from Rust. */
+export interface FeatherObjectCase {
+  /** Unique, and the stem of the reference file. */
+  readonly id: string;
+  readonly params: FeatherObjectParams;
+  /** Reference PNG holding the expected output. */
+  readonly expected: string;
+}
+
+const FEATHER_OBJECT_SHAPES: readonly Omit<FeatherObjectCase, "expected">[] = [
+  { id: "feather-object-default", params: { radius: 4 } },
+  { id: "feather-object-fine", params: { radius: 1.5 } },
+  { id: "feather-object-wide", params: { radius: 12 } },
+];
+
+export const FEATHER_OBJECT_CASES: readonly FeatherObjectCase[] = FEATHER_OBJECT_SHAPES.map(
+  (kase) => ({ ...kase, expected: `fixtures/object/${kase.id}.png` }),
+);
 
 export interface AlignObjectCase {
   /** Unique, and the stem of the reference file. */

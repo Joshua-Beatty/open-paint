@@ -70,7 +70,7 @@ describe("Curves descriptor and schema (ADJ-CURVES-UI-02, ADJ-MENU-03)", () => {
 
   it("is registered after Levels with the other built-in effects", () => {
     const ids = builtinEffectBindings(2).map((binding) => binding.descriptor.id);
-    expect(ids.at(-47)).toBe("curves");
+    expect(ids.at(-49)).toBe("curves");
   });
 
   it("stores the mode with Luminosity as the default, and one point list per curve", () => {

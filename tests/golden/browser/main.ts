@@ -52,6 +52,7 @@ import {
   GpuEdgeDetect,
   GpuEffectQueue,
   GpuEmboss,
+  GpuFeatherObject,
   GpuFlipObject,
   GpuFragmentBlur,
   GpuFrostedGlass,
@@ -65,6 +66,7 @@ import {
   GpuMotionBlur,
   GpuOilPainting,
   GpuOutline,
+  GpuOutlineObject,
   GpuPencilSketch,
   GpuPixelate,
   GpuPixelNoise,
@@ -108,6 +110,7 @@ import {
   DROP_SHADOW_CASES,
   EDGE_DETECT_CASES,
   EMBOSS_CASES,
+  FEATHER_OBJECT_CASES,
   FLIP_OBJECT_CASES,
   FRAGMENT_CASES,
   FROST_CASES,
@@ -121,6 +124,7 @@ import {
   NOISE_CASES,
   OIL_CASES,
   OUTLINE_CASES,
+  OUTLINE_OBJECT_CASES,
   PENCIL_CASES,
   PIXELATE_CASES,
   RADIAL_CASES,
@@ -184,6 +188,8 @@ declare global {
     runOutlineCase: (id: string) => Promise<GoldenResult | null>;
     runDropShadowCase: (id: string) => Promise<GoldenResult | null>;
     runAlignObjectCase: (id: string) => Promise<GoldenResult | null>;
+    runOutlineObjectCase: (id: string) => Promise<GoldenResult | null>;
+    runFeatherObjectCase: (id: string) => Promise<GoldenResult | null>;
     runFlipObjectCase: (id: string) => Promise<GoldenResult | null>;
     runStraightenCase: (id: string) => Promise<GoldenResult | null>;
     runRotateZoomCase: (id: string) => Promise<GoldenResult | null>;
@@ -741,6 +747,36 @@ async function runAlignObjectCase(id: string): Promise<GoldenResult | null> {
 }
 
 window.runAlignObjectCase = runAlignObjectCase;
+
+async function runOutlineObjectCase(id: string): Promise<GoldenResult | null> {
+  const device = await getDevice();
+  if (!device) return null;
+  const kase = OUTLINE_OBJECT_CASES.find((candidate) => candidate.id === id);
+  if (!kase) throw new Error(`Unknown golden case ${id}.`);
+  await ensureCpu();
+  const source = alignObjectInput();
+  const input = new Surface(source.width, source.height, new Uint8ClampedArray(source.data));
+  const out = await new GpuOutlineObject(device).run(input, kase.params);
+  const expected = await loadReference(kase.expected);
+  return { id, ...diffImages(surfaceImage(out), expected) };
+}
+
+window.runOutlineObjectCase = runOutlineObjectCase;
+
+async function runFeatherObjectCase(id: string): Promise<GoldenResult | null> {
+  const device = await getDevice();
+  if (!device) return null;
+  const kase = FEATHER_OBJECT_CASES.find((candidate) => candidate.id === id);
+  if (!kase) throw new Error(`Unknown golden case ${id}.`);
+  await ensureCpu();
+  const source = alignObjectInput();
+  const input = new Surface(source.width, source.height, new Uint8ClampedArray(source.data));
+  const out = await new GpuFeatherObject(device).run(input, kase.params);
+  const expected = await loadReference(kase.expected);
+  return { id, ...diffImages(surfaceImage(out), expected) };
+}
+
+window.runFeatherObjectCase = runFeatherObjectCase;
 
 /** Flip on WebGPU against the Rust reference, both run in the page (no stored fixture). */
 async function runFlipObjectCase(id: string): Promise<GoldenResult | null> {
