@@ -44,8 +44,11 @@ export function ColorWheel({ color, hsv: given, other, onPick, label }: ColorWhe
     const radius = rect.width / 2;
     const x = (event.clientX - (rect.left + radius)) / radius;
     const y = (event.clientY - (rect.top + radius)) / radius;
+    // The wheel has no black on it: picking from black would leave the color black whatever is
+    // clicked, so the value goes to full and the color under the pointer is the one picked.
+    const black = color.r === 0 && color.g === 0 && color.b === 0;
     onPick(
-      wheelPick(hsv, x, y, {
+      wheelPick(black ? { ...hsv, v: 100 } : hsv, x, y, {
         shift: event.shiftKey,
         ctrl: event.ctrlKey,
         alt: event.altKey,

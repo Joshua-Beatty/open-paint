@@ -888,6 +888,7 @@ function ColorBody({ definition, value, readOnly, onChange }: BodyProps) {
       ? picked
       : resolveHsv(color, shown.current ?? rgbToHsv(color));
   shown.current = hsv;
+  const black = toByte(color.r) === 0 && toByte(color.g) === 0 && toByte(color.b) === 0;
   const swatch = `rgba(${toByte(color.r)}, ${toByte(color.g)}, ${toByte(color.b)}, ${color.a})`;
   const commit = (next: ColorValue) => onChange(packed ? packRgb(next) : next);
   const withHsv = (h: number, s: number, v: number): ColorValue => {
@@ -903,7 +904,9 @@ function ColorBody({ definition, value, readOnly, onChange }: BodyProps) {
         saturation={hsv.s}
         color={swatch}
         disabled={readOnly}
-        onPick={(h, s) => commit(withHsv(h, s, hsv.v))}
+        // The wheel has no black on it: picking from black would leave the color black whatever
+        // is clicked, so the value goes to full and the color under the pointer is the one picked.
+        onPick={(h, s) => commit(withHsv(h, s, black ? 1 : hsv.v))}
       />
       <div className="prop-color-fields">
         <span

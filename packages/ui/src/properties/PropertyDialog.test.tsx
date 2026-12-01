@@ -627,7 +627,7 @@ describe("PropertyDialog: color wheel on a black color", () => {
     rules: [],
   });
 
-  it("moves the nub with the pointer and keeps the picked saturation", () => {
+  it("picks the color under the pointer at full value, with the nub on it", () => {
     if (!HTMLElement.prototype.setPointerCapture) {
       HTMLElement.prototype.setPointerCapture = vi.fn();
     }
@@ -645,8 +645,15 @@ describe("PropertyDialog: color wheel on a black color", () => {
     expect(screen.getByRole("slider", { name: "Saturation" }).getAttribute("aria-valuenow")).toBe(
       "80",
     );
+    // Black had value 0, which would keep every pick black: the wheel sets it to full.
+    expect(screen.getByRole("slider", { name: "Value" }).getAttribute("aria-valuenow")).toBe("100");
 
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    expect(lastOk(onOk).color).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+    // Hue 90, saturation 80 %, value 100 %.
+    const color = lastOk(onOk).color as { r: number; g: number; b: number; a: number };
+    expect(color.r).toBeCloseTo(0.6, 6);
+    expect(color.g).toBeCloseTo(1, 6);
+    expect(color.b).toBeCloseTo(0.2, 6);
+    expect(color.a).toBe(1);
   });
 });

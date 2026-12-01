@@ -82,7 +82,7 @@ test.describe("Color wheel on dark colors", () => {
     return Math.hypot(nub.x + nub.width / 2 - x, nub.y + nub.height / 2 - y);
   }
 
-  test("the nub follows the pointer at value 0 and at value 3", async ({ page }) => {
+  test("the nub follows the pointer from black and at value 3", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await page.getByRole("button", { name: "More >>" }).click();
@@ -111,8 +111,10 @@ test.describe("Color wheel on dark colors", () => {
       expect(await nubDistance(page, centerX + reach * 0.8, centerY + reach * 0.6)).toBeLessThan(
         0.75,
       );
-      await expect(value).toHaveValue(percent);
-      if (percent === "0") await expect(hex).toHaveValue("000000");
+      // Picking on the wheel from black sets the value to full, so the picked color shows; any
+      // other value is kept.
+      await expect(value).toHaveValue(percent === "0" ? "100" : percent);
+      if (percent === "0") await expect(hex).not.toHaveValue("000000");
     }
   });
 });

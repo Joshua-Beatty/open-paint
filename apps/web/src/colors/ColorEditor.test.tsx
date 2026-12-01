@@ -35,6 +35,12 @@ function renderEditor(initial: Rgba) {
   return { wheel, seen, position };
 }
 
+/** The text in the spin box of a slider row. */
+function valueInput(name: string): string {
+  const input = screen.getAllByLabelText(name).find((element) => element.tagName === "INPUT");
+  return (input as HTMLInputElement).value;
+}
+
 describe("ColorEditor keeps the wheel position the color can't hold", () => {
   beforeEach(() => {
     if (!HTMLElement.prototype.setPointerCapture) {
@@ -42,13 +48,19 @@ describe("ColorEditor keeps the wheel position the color can't hold", () => {
     }
   });
 
-  it("moves the nub with the pointer while the color is black", () => {
+  it("picks the color under the pointer at full value when the color is black", () => {
     const { wheel, seen, position } = renderEditor(BLACK);
     expect(position()).toEqual({ x: 50, y: 50 });
 
+    // Right of the center: a red, hue 0. Black's value of 0 would keep it black.
     fireEvent.pointerDown(wheel, { pointerId: 1, clientX: 90, clientY: 50 });
     expect(position().x).toBeCloseTo(90, 6);
     expect(position().y).toBeCloseTo(50, 6);
+    const red = seen.mock.lastCall?.[0];
+    expect(red).toMatchObject({ r: 255, a: 255 });
+    expect(red?.g).toBe(red?.b);
+    expect(red?.g).toBeLessThan(128);
+    expect(valueInput("Value")).toBe("100");
 
     fireEvent.pointerMove(wheel, { pointerId: 1, clientX: 50, clientY: 20 });
     expect(position().x).toBeCloseTo(50, 6);
@@ -56,8 +68,15 @@ describe("ColorEditor keeps the wheel position the color can't hold", () => {
 
     fireEvent.pointerUp(wheel, { pointerId: 1 });
     expect(position().y).toBeCloseTo(20, 6);
-    // Every pick is still black: only the wheel position changed.
-    for (const [color] of seen.mock.calls) expect(color).toEqual(BLACK);
+    expect(valueInput("Value")).toBe("100");
+    for (const [color] of seen.mock.calls) expect(color).not.toEqual(BLACK);
+  });
+
+  it("leaves a dark color's value alone when the wheel is clicked", () => {
+    const { wheel } = renderEditor({ r: 8, g: 8, b: 8, a: 255 });
+    fireEvent.pointerDown(wheel, { pointerId: 1, clientX: 90, clientY: 50 });
+    fireEvent.pointerUp(wheel, { pointerId: 1 });
+    expect(valueInput("Value")).toBe("3");
   });
 
   it("follows the pointer pixel by pixel at a low value instead of in steps", () => {
@@ -72,13 +91,13 @@ describe("ColorEditor keeps the wheel position the color can't hold", () => {
     }
   });
 
-  it("shows the picked hue and saturation in the sliders while the color is black", () => {
+  it("shows the hue and saturation picked from black in the sliders", () => {
     const { wheel } = renderEditor(BLACK);
     // Straight down from the center, at the rim: hue 90, saturation 100.
     fireEvent.pointerDown(wheel, { pointerId: 1, clientX: 50, clientY: 100 });
     fireEvent.pointerUp(wheel, { pointerId: 1 });
 
-    const hue = screen.getAllByLabelText("Hue").find((element) => element.tagName === "INPUT");
-    expect((hue as HTMLInputElement).value).toBe("90");
+    expect(valueInput("Hue")).toBe("90");
+    expect(valueInput("Saturation")).toBe("100");
   });
 });
