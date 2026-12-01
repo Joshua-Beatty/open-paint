@@ -2911,3 +2911,6 @@ Short entries appended after each change (newest at the bottom). Record what was
 - On: as before, stored and shared live between tabs. Turning it on keeps the toolbar of the tab that did; turning it off deletes the stored toolbar and keeps the current one for the session. Reset all settings resets the toolbar in both modes.
 - Not covered: values remembered by effect and adjustment dialogs, the last resize/canvas-size choices, the pixel grid and rulers, and the panel layout are still kept.
 - Not from this change: `toolbar.spec.ts` (Deselect button, unsaved badge) still fails as before.
+
+## Color wheel from black
+- Clicking or dragging on a color wheel while the color is black (all channels 0) sets the value to 100 %, so the color under the pointer is the one picked instead of staying black (owner request). Colors panel editor and the color control of effect dialogs. Any other color keeps its value, however dark; the H and S sliders still leave black black.
